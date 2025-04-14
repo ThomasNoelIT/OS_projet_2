@@ -1,11 +1,12 @@
-// Your main.c
-#include <stdio.h>
-#include <stdlib.h>
-// if argc and argv not use, replace by "int main(void)" to suppress warnings at compilation
-int main(int argc, char *argv[]) {
+#include "fs_api.h"
+#include "fs_core.h"
+#include "fs_utils.h"
 
-    // affichage
-    printf("Hello World\n");
-  
+int main(void) {
+    fs_core_init();
+    fs_create("fichier1");
+    fs_write("fichier1");
+    fs_read("fichier1");
+    fs_debug();
     return 0;
 }
