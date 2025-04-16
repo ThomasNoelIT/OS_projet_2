@@ -1,6 +1,15 @@
 #ifndef FS_UTILS_H
 #define FS_UTILS_H
 
-void fs_debug(void);
+#include <stdint.h>
+
+#define BLOCK_SIZE 512
+
+void clear_block(uint8_t *block);
+int is_block_empty(uint8_t *block);
+void set_bitmap(uint8_t *bitmap, int index);
+void clear_bitmap(uint8_t *bitmap, int index);
+int get_bitmap(uint8_t *bitmap, int index);
+int find_free_bitmap(uint8_t *bitmap, int total_blocks);
 
 #endif
