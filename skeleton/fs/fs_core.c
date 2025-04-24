@@ -1,11 +1,14 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "fs_core.h"
 #include "../include/fs.h"
 #include "../include/vdisk.h"
+#include "../include/error.h"
 #include "fs_utils.h"
 
 
+static uint8_t *bitmap = NULL;
 static const uint16_t MAGIC_NUMBER[8] = {
   0xf055, 0x4c49, 0x4547, 0x4549, 0x4e46, 0x4f30, 0x3934, 0x300f
 };
@@ -24,6 +27,8 @@ typedef struct {
   uint32_t indirect1;
   uint32_t indirect2;
 } inode_t;
+
+static superblock_t superblock;
 
 int core_format(char *disk_name, int inodes) {
   DISK disk;
@@ -75,6 +80,33 @@ int core_format(char *disk_name, int inodes) {
   return 0;
 }
 
+int core_mount(DISK *disk) {
+  uint8_t block_buffer[BLOCK_SIZE];
+  // Read superblock
+  vdisk_read(disk, 0, block_buffer);
+  memcpy(&superblock, block_buffer, sizeof(superblock_t));
+  // Verify magic number
+  if (memcmp(superblock.magic, MAGIC_NUMBER, 8) != 0) {
+    return ERR_DISK_FORMAT_ERROR;
+  }
+
+  // Init the bitmap
+  uint32_t total_blocks = superblock.num_blocks;
+  uint32_t bitmap_size = (total_blocks) / 8;
+
+  bitmap = calloc(bitmap_size, 1);
+  if (bitmap == NULL) {
+    return ERR_MEMORY_ALLOCATION;
+  }
+  
+  // Set the superblock occupied
+  set_bitmap(bitmap, 0);
+  for (uint32_t i = 1; i <= superblock.num_inode_blocks; i++) {
+    set_bitmap(bitmap, i);
+  }
+
+  return 0;
+}
 
 void fs_core_init(void) {
     printf("fs_core_init appelé\n");

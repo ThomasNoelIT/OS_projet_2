@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include "../include/vdisk.h"
 
 void fs_core_init(void);
 

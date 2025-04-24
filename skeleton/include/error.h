@@ -18,6 +18,6 @@ extern const int ERR_INVALID_ARGUMENT;
 extern const int ERR_INODE_NOT_FOUND;
 extern const int ERR_INODE_IN_USE;
 extern const int ERR_DISK_FORMAT_ERROR;
-
+extern const int ERR_MEMORY_ALLOCATION;
 
 #endif
