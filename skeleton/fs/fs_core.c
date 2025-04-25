@@ -8,7 +8,9 @@
 #include "fs_utils.h"
 
 
-static uint8_t *bitmap = NULL;
+static uint8_t *block_bitmap = NULL;  //bitmap for block allocation
+static uint8_t *inode_bitmap = NULL;  //bitmap for inode allocation
+
 static const uint16_t MAGIC_NUMBER[8] = {
   0xf055, 0x4c49, 0x4547, 0x4549, 0x4e46, 0x4f30, 0x3934, 0x300f
 };
@@ -29,6 +31,7 @@ typedef struct {
 } inode_t;
 
 static superblock_t superblock;
+static uint32_t total_inodes = 0;
 
 int core_format(char *disk_name, int inodes) {
   DISK disk;
@@ -92,26 +95,31 @@ int core_mount(DISK *disk) {
 
   // Init the bitmap
   uint32_t total_blocks = superblock.num_blocks;
-  uint32_t bitmap_size = (total_blocks) / 8;
+  uint32_t bitmap_size = (total_blocks) + 7 / 8;
 
-  bitmap = calloc(bitmap_size, 1);
-  if (bitmap == NULL) {
+  block_bitmap = calloc(bitmap_size, 1);
+
+  if (block_bitmap == NULL) {
     return ERR_MEMORY_ALLOCATION;
   }
 
   // Set the superblock occupied
-  set_bitmap(bitmap, 0);
+  set_bitmap(block_bitmap, 0);
   for (uint32_t i = 1; i <= superblock.num_inode_blocks; i++) {
-    set_bitmap(bitmap, i);
+    set_bitmap(block_bitmap, i);
   }
 
   return 0;
 }
 
 int core_unmount() {
-  if (bitmap != NULL) {
-    free(bitmap);
-    bitmap = NULL;
+  if (block_bitmap != NULL) {
+    free(block_bitmap);
+    block_bitmap = NULL;
+  }
+  if (inode_bitmap != NULL) {
+    free(inode_bitmap);
+    inode_bitmap = NULL;
   }
   return 0;
 }
