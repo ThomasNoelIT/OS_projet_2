@@ -98,12 +98,46 @@ int core_mount(DISK *disk) {
   if (bitmap == NULL) {
     return ERR_MEMORY_ALLOCATION;
   }
-  
+
   // Set the superblock occupied
   set_bitmap(bitmap, 0);
   for (uint32_t i = 1; i <= superblock.num_inode_blocks; i++) {
     set_bitmap(bitmap, i);
   }
+
+  return 0;
+}
+
+int core_unmount() {
+  if (bitmap != NULL) {
+    free(bitmap);
+    bitmap = NULL;
+  }
+  return 0;
+}
+
+int core_create(DISK *disk) {
+  
+  return 0;
+}
+
+int core_delete(DISK *disk, int inode_num) {
+
+  return 0;
+}
+
+int core_stat(DISK *disk, int inode_num) {
+
+  return 0;
+}
+
+int core_read(DISK *disk, int inode_num, uint8_t *data, int len, int offset) {
+  
+  return 0;
+}
+
+
+int core_write(DISK *disk, int inode_num, uint8_t *data, int len, int offset) {
 
   return 0;
 }

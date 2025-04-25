@@ -11,7 +11,7 @@ int core_format(char *disk_name, int inodes);
 
 int core_mount(DISK *disk);
 
-int core_unmount(DISK *disk);
+int core_unmount();
 
 int core_create(DISK *disk);
 
