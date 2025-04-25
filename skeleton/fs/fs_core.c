@@ -86,27 +86,115 @@ int core_format(char *disk_name, int inodes) {
 int core_mount(DISK *disk) {
   uint8_t block_buffer[BLOCK_SIZE];
   // Read superblock
-  vdisk_read(disk, 0, block_buffer);
+  int res = vdisk_read(disk, 0, block_buffer);
+  if (res != 0) {
+    return res;
+  }
+
   memcpy(&superblock, block_buffer, sizeof(superblock_t));
   // Verify magic number
   if (memcmp(superblock.magic, MAGIC_NUMBER, 8) != 0) {
     return ERR_DISK_FORMAT_ERROR;
   }
 
-  // Init the bitmap
+  uint32_t inodes_per_block = BLOCK_SIZE / sizeof(inode_t);
+  total_inodes = superblock.num_inode_blocks * inodes_per_block;
+
+  // Init the block bitmap
   uint32_t total_blocks = superblock.num_blocks;
-  uint32_t bitmap_size = (total_blocks) + 7 / 8;
+  uint32_t bitmap_size = (total_blocks + 7) / 8;
 
   block_bitmap = calloc(bitmap_size, 1);
-
   if (block_bitmap == NULL) {
+    return ERR_MEMORY_ALLOCATION;
+  }
+
+  // Init the inode bitmap
+  uint32_t inode_bitmap_size = (total_inodes + 7) / 8;
+  inode_bitmap = calloc(inode_bitmap_size, 1);
+  if (inode_bitmap == NULL) {
+    free(block_bitmap);
+    block_bitmap = NULL;
     return ERR_MEMORY_ALLOCATION;
   }
 
   // Set the superblock occupied
   set_bitmap(block_bitmap, 0);
+
   for (uint32_t i = 1; i <= superblock.num_inode_blocks; i++) {
     set_bitmap(block_bitmap, i);
+  }
+  
+  uint8_t indirect_buffer[BLOCK_SIZE];
+  uint8_t doubly_indirect_buffer[BLOCK_SIZE];
+
+  for (uint32_t i = 0; i < superblock.num_inode_blocks; i++) {
+    res = vdisk_read(disk, i + 1, block_buffer);
+    if (res != 0) {
+      free(block_bitmap);
+      free(inode_bitmap);
+      block_bitmap = NULL;
+      inode_bitmap = NULL;
+      return res;
+    }
+
+    inode_t *inodes = (inode_t *)block_buffer;
+    for (uint32_t j = 0; j < inodes_per_block; j++) {
+      uint32_t inode_num = i * inodes_per_block + j;
+
+      if (inode_num >= total_inodes || inodes[j].valid == 0) {
+        continue;
+      }
+
+      set_bitmap(inode_bitmap, inode_num);
+
+      for (int k = 0; k < 4; k++) {
+        if (inodes[j].direct[k] != 0) {
+          set_bitmap(block_bitmap, inodes[j].direct[k]);
+        }
+      }
+
+      if (inodes[j].indirect1 != 0) {
+        set_bitmap(block_bitmap, inodes[j].indirect1);
+
+        res = vdisk_read(disk, inodes[j].indirect1, indirect_buffer);
+        if (res != 0) {
+          continue;
+        }
+
+        uint32_t *block_ptrs = (uint32_t *)indirect_buffer;
+        for (uint32_t k = 0; k < BLOCK_SIZE / sizeof(uint32_t); k++) {
+          if (block_ptrs[k] != 0) {
+            set_bitmap(block_bitmap, block_ptrs[k]);
+          }
+        }
+      }
+      if (inodes[j].indirect2 != 0) {
+        set_bitmap(block_bitmap, inodes[j].indirect2);
+
+        res = vdisk_read(disk, inodes[j].indirect2, doubly_indirect_buffer);
+        if (res != 0) {
+          continue;
+        }
+
+        uint32_t * indirect_ptrs = (uint32_t *)doubly_indirect_buffer;
+        for (uint32_t k = 0; k < BLOCK_SIZE / sizeof(uint32_t); k++) {
+          if (indirect_ptrs[k] != 0) {
+            set_bitmap(block_bitmap, indirect_ptrs[k]);
+
+            res = vdisk_read(disk, indirect_ptrs[k], indirect_buffer);
+            if (res == 0) {
+              uint32_t *block_ptrs = (uint32_t *)indirect_buffer;
+              for (uint32_t l = 0; l < BLOCK_SIZE / sizeof(uint32_t); l++) {
+                if (block_ptrs[l] != 0) {
+                  set_bitmap(block_bitmap, block_ptrs[l]);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
   }
 
   return 0;

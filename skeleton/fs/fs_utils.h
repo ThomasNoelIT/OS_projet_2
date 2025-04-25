@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-#define BLOCK_SIZE 512
+#define BLOCK_SIZE 1024
 
 void clear_block(uint8_t *block);
 int is_block_empty(uint8_t *block);
