@@ -63,7 +63,7 @@ int core_format(char *disk_name, int inodes) {
 
   res = vdisk_write(&disk, 0, block_buffer);
   if (res != 0) {
-    vdisk_off(&disk);
+    vdisk_off(disk);
     return res;
   }
 
@@ -213,8 +213,42 @@ int core_unmount() {
 }
 
 int core_create(DISK *disk) {
-  
-  return 0;
+  uint32_t fa_inode = find_free_bitmap(inode_bitmap, total_inodes);
+  if (fa_inode < 0) {
+    return fa_inode;
+  }
+  uint8_t block_buffer[BLOCK_SIZE];
+  uint32_t inodes_per_block = BLOCK_SIZE / sizeof(inode_t);
+  uint32_t inode_block = 1 + (fa_inode / inodes_per_block);
+  uint32_t inode_offset = (fa_inode % inodes_per_block) * sizeof(inode_t);
+
+  inode_t inode;
+  int res = vdisk_read(disk, inode_block, block_buffer);
+  if (res != 0) {
+    return res;
+  }
+  // Verify if the inode is indeed available
+  memcpy(&inode, block_buffer + inode_offset, sizeof(inode_t));
+  if (inode.valid == 1) {
+    return ERR_INODE_IN_USE;
+  }
+  // Initialize the inode
+  inode.valid = 1;
+  inode.size = 0;
+  for (int i = 0; i < 4; i++) {
+    inode.direct[i] = 0;
+  }
+  inode[indirect1] = 0;
+  inode[indirect2] = 0;
+  set_bitmap(inode_bitmap, fa_inode);
+  memcpy(block_buffer + inode_offset, &inode, sizeof(inode_t));
+  res = vdisk_write(disk, inode_block, block_buffer);
+  if (res != 0) {
+    clear_bitmap(inode_bitmap, fa_inode);
+    return res;
+  }
+  vdisk_sync(&disk)
+  return fa_inode;
 }
 
 int core_delete(DISK *disk, int inode_num) {
