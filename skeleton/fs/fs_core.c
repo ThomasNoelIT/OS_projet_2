@@ -303,7 +303,6 @@ int core_delete(DISK *disk, int inode_num) {
       if (block_ptrs[i] != 0) {
         clear_bitmap(local_block_bitmap, block_ptrs[i]);
       }
-
     }
   }
   if (inode.indirect2 != 0) {
@@ -312,14 +311,15 @@ int core_delete(DISK *disk, int inode_num) {
     res = vdisk_read(disk, inode.indirect2, indirect_buffer);
 
     uint32_t *indirect_ptrs = (uint32_t *)indirect_buffer;
-    for (uint32_t i = 0; i < BLOCK_SIZE / sizeof(uint32_t); i++) {        
-      clear_bitmap(local_block_bitmap, indirect_ptrs[i]);
-      res = vdisk_read(disk, indirect_ptrs[i], indirect_buffer);
-      if (res == 0) {
-        uint32_t *block_ptrs = (uint32_t *)indirect_ptrs;
-        clear_block(indirect_ptrs);
-        for (uint32_t j = 0;j < BLOCK_SIZE / sizeof(uint32_t); j++) {
-          clear_bitmap(local_block_bitmap, block_ptrs[j]);
+    for (uint32_t i = 0; i < BLOCK_SIZE / sizeof(uint32_t); i++) {   
+      if (indirect_ptrs[i] != 0) {
+        clear_bitmap(local_block_bitmap, indirect_ptrs[i]);
+        res = vdisk_read(disk, indirect_ptrs[i], indirect_buffer);
+        if (res == 0) {
+          uint32_t *block_ptrs = (uint32_t *)indirect_ptrs;
+          for (uint32_t j = 0;j < BLOCK_SIZE / sizeof(uint32_t); j++) {
+            clear_bitmap(local_block_bitmap, block_ptrs[j]);
+          }
         }
       }
     }
@@ -327,7 +327,8 @@ int core_delete(DISK *disk, int inode_num) {
   inode.valid = 0;
   inode.size = 0;
   clear_bitmap(local_inode_bitmap, inode_num);
-  res = vdisk_write(disk, inode_num, indirect_buffer);
+  memcpy(block_buffer + inode_offset, &inode, sizeof(inode_t));
+  res = vdisk_write(disk, inode_block, block_buffer);
   if (res != 0) {
     return res;
   }
