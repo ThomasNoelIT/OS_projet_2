@@ -16,3 +16,4 @@ const int ERR_INODE_NOT_FOUND      = -13;
 const int ERR_INODE_IN_USE         = -14;
 const int ERR_DISK_FORMAT_ERROR    = -15;
 const int ERR_MEMORY_ALLOCATION    = -16;
+const int ERR_INODE_NOT_IN_USE     = -17;
