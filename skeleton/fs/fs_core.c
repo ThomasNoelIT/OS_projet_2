@@ -360,9 +360,148 @@ int core_stat(DISK *disk, int inode_num) {
   return ERR_INODE_NOT_FOUND;
 }
 
+
+int read_from_indirect_block(DISK *disk, uint32_t indirect_block_num, 
+                            uint8_t *data, int bytes_to_read, int *bytes_read, 
+                            int *current_offset, uint32_t start_logical_block) {
+    uint8_t indirect_buffer[BLOCK_SIZE];
+    uint8_t temp_buffer[BLOCK_SIZE];
+    int res;
+    
+    res = vdisk_read(disk, indirect_block_num, indirect_buffer);
+    if (res != 0) {
+        return res;
+    }
+    
+    uint32_t *block_ptrs = (uint32_t *)indirect_buffer;
+    
+    
+    for (uint32_t i = 0; i < BLOCK_SIZE / sizeof(uint32_t) && *bytes_read < bytes_to_read; i++) {
+        if (block_ptrs[i] == 0) {
+            continue;
+        }
+        
+        if (*current_offset / BLOCK_SIZE > start_logical_block + i) {
+            continue;
+        }
+        
+        // Calculate block offset and remaining bytes in this block
+        uint32_t block_offset = *current_offset % BLOCK_SIZE;
+        uint32_t block_available = BLOCK_SIZE - block_offset;
+        
+        res = vdisk_read(disk, block_ptrs[i], temp_buffer);
+        if (res != 0) {
+            return res;
+        }
+        
+        int block_bytes_to_read = (bytes_to_read - *bytes_read < block_available) ? 
+                                  (bytes_to_read - *bytes_read) : block_available;
+        
+        memcpy(data + *bytes_read, temp_buffer + block_offset, block_bytes_to_read);
+        *bytes_read += block_bytes_to_read;
+        *current_offset += block_bytes_to_read;
+    }
+    
+    return 0;
+}
+
 int core_read(DISK *disk, int inode_num, uint8_t *data, int len, int offset) {
-  
-  return 0;
+    if (inode_num < 0 || inode_num >= total_inodes) {
+        return ERR_INODE_NOT_FOUND;
+    }
+    
+    if (!get_bitmap(inode_bitmap, inode_num)) {
+        return ERR_INODE_NOT_FOUND;
+    }
+    
+    uint32_t inodes_per_block = BLOCK_SIZE / sizeof(inode_t);
+    uint32_t inode_block = 1 + (inode_num / inodes_per_block);
+    uint32_t inode_offset = inode_num % inodes_per_block;
+    
+    uint8_t block_buffer[BLOCK_SIZE];
+    int res = vdisk_read(disk, inode_block, block_buffer);
+    if (res != 0) {
+        return res;
+    }
+    
+    inode_t *inode = (inode_t *)(block_buffer + (inode_offset * sizeof(inode_t)));
+    
+    if (offset >= inode->size) {
+        return 0;  // Nothing to read
+    }
+    
+    int bytes_to_read = len;
+    if (offset + bytes_to_read > inode->size) {
+        bytes_to_read = inode->size - offset;
+    }
+    
+    int bytes_read = 0;
+    int current_offset = offset;
+    uint8_t temp_buffer[BLOCK_SIZE];
+    
+    for (int i = 0; i < 4 && bytes_read < bytes_to_read; i++) {
+        if (inode->direct[i] == 0) {
+            continue;
+        }
+        
+        uint32_t block_offset = current_offset % BLOCK_SIZE;
+        uint32_t block_available = BLOCK_SIZE - block_offset;
+        
+        if (current_offset / BLOCK_SIZE > i) {
+            continue;
+        }
+        
+        res = vdisk_read(disk, inode->direct[i], temp_buffer);
+        if (res != 0) {
+            return bytes_read > 0 ? bytes_read : res;
+        }
+        
+        int block_bytes_to_read = (bytes_to_read - bytes_read < block_available) ? 
+                                  (bytes_to_read - bytes_read) : block_available;
+        
+        memcpy(data + bytes_read, temp_buffer + block_offset, block_bytes_to_read);
+        bytes_read += block_bytes_to_read;
+        current_offset += block_bytes_to_read;
+    }
+    
+    // If we need to read from the indirect1 pointer
+    if (bytes_read < bytes_to_read && inode->indirect1 != 0) {
+        uint32_t indirect_start_block = 4; // After the 4 direct blocks
+        res = read_from_indirect_block(disk, inode->indirect1, 
+                                      data + bytes_read, bytes_to_read - bytes_read, 
+                                      &bytes_read, &current_offset, indirect_start_block);
+        if (res != 0 && bytes_read == 0) {
+            return res;
+        }
+    }
+    
+    if (bytes_read < bytes_to_read && inode->indirect2 != 0) {
+        uint8_t doubly_indirect_buffer[BLOCK_SIZE];
+        res = vdisk_read(disk, inode->indirect2, doubly_indirect_buffer);
+        if (res != 0) {
+            return bytes_read > 0 ? bytes_read : res;
+        }
+        
+        uint32_t *indirect_ptrs = (uint32_t *)doubly_indirect_buffer;
+        uint32_t indirect2_start_block = 4 + (BLOCK_SIZE / sizeof(uint32_t)); // After direct and first indirect blocks
+        
+        for (uint32_t i = 0; i < BLOCK_SIZE / sizeof(uint32_t) && bytes_read < bytes_to_read; i++) {
+            if (indirect_ptrs[i] == 0) {
+                continue;
+            }
+            
+            uint32_t start_logical_block = indirect2_start_block + i * (BLOCK_SIZE / sizeof(uint32_t));
+            
+            res = read_from_indirect_block(disk, indirect_ptrs[i], 
+                                          data + bytes_read, bytes_to_read - bytes_read, 
+                                          &bytes_read, &current_offset, start_logical_block);
+            if (res != 0 && bytes_read == 0) {
+                return res;
+            }
+        }
+    }
+    
+    return bytes_read;
 }
 
 
