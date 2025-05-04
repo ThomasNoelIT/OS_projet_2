@@ -93,9 +93,29 @@ int core_mount(DISK *disk) {
     return res;
   }
 
+  // Debug
+  printf("Raw superblock bytes:\n");
+  for (int i = 0; i < 32; i++) {
+    printf("%02x ", block_buffer[i]);
+    if((i+1) % 8 == 0) printf("\n");
+  }
+  printf("\n");
+
   memcpy(&superblock, block_buffer, sizeof(superblock_t));
+  
+  printf("Superblock values:\n");
+  printf("Magic: ");
+  for (int i = 0; i < 8; i++) {
+    printf("%04x ", superblock.magic[i]);
+  }
+  printf("\nNum_blocks: %u\n", superblock.num_blocks);
+  printf("num_inode_blocks: %u\n", superblock.num_inode_blocks);
+  printf("block_size: %u\n", superblock.block_size);
+
+
   // Verify magic number
   if (memcmp(superblock.magic, MAGIC_NUMBER, sizeof(MAGIC_NUMBER)) != 0) {
+    printf("Magic number mismatch!\n");
     return ERR_DISK_FORMAT_ERROR;
   }
   
@@ -110,6 +130,32 @@ int core_mount(DISK *disk) {
             superblock.num_inode_blocks, superblock.num_blocks);
     return ERR_DISK_FORMAT_ERROR;
   }
+
+  // Debug Read the first inode
+  res = vdisk_read(disk, 1, block_buffer);
+  if (res != 0) {
+    return res;
+  }
+
+  // Debug
+  printf("Raw first inode block (first 64 bytes):\n");
+  for (int i = 0; i < 64; i++) {
+    printf("%02x ", block_buffer[i]);
+    if ((i+1) % 16 == 0) printf("\n");
+  }
+  printf("\n");
+
+  //Debug
+  printf("First inode interpreted manually:\n");
+  uint32_t *ptr = (uint32_t *)block_buffer;
+  printf("valid: %u\n", ptr[0]);
+  printf("size: %u\n", ptr[1]);
+  printf("direct[0]: %u\n", ptr[2]);
+  printf("direct[1]: %u\n", ptr[3]);
+  printf("direct[2]: %u\n", ptr[4]);
+  printf("direct[3]: %u\n", ptr[5]);
+  printf("indirect1: %u\n", ptr[6]);
+  printf("indirect2: %u\n", ptr[7]);
 
 
   uint32_t inodes_per_block = BLOCK_SIZE / sizeof(inode_t);
@@ -160,11 +206,10 @@ int core_mount(DISK *disk) {
     inode_t *inodes = (inode_t *)block_buffer;
     for (uint32_t j = 0; j < inodes_per_block; j++) {
       uint32_t inode_num = i * inodes_per_block + j;
-
+      // printf("Inode %d: valid=%d, size=%d, direct=[%d,%d,%d,%d], indirect=[%d,%d]\n",inode_num, inodes[j].valid, inodes[j].size,inodes[j].direct[0], inodes[j].direct[1], inodes[j].direct[2], inodes[j].direct[3],inodes[j].indirect1, inodes[j].indirect2);
       if (inode_num >= total_inodes || inodes[j].valid == 0) {
         continue;
       }
-
       set_bitmap(inode_bitmap, inode_num);
 
       for (int k = 0; k < 4; k++) {

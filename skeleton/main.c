@@ -380,6 +380,12 @@ int main(int argc, char *argv[]) {
         
         printf("Extract mode - Disk: %s, Inode: %d, Output: %s\n", 
                disk_name, inode_num, output_file);
+
+        result = format(disk_name, num_inodes);
+        if (result < 0) {
+            print_error(result);
+            return 1;
+        }
         
         // Mount the disk
         printf("\nMounting disk...\n");
