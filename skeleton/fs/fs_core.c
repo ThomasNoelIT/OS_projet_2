@@ -57,6 +57,8 @@ int core_format(char *disk_name, int inodes) {
   sb.num_blocks = total_blocks;
   sb.num_inode_blocks = inode_blocks;
   sb.block_size = BLOCK_SIZE;
+  
+  printf("Number of inode block: %u\n", sb.num_inode_blocks);
 
   clear_block(block_buffer);
   memcpy(block_buffer, &sb, sizeof(superblock_t));

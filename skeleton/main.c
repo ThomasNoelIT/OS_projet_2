@@ -308,18 +308,73 @@ void test_large_file() {
     free(verify_buffer);
 }
 
+int extract_file(int inode_num, const char *output_filename) {
+    int file_size, result;
+    uint8_t *buffer;
+    FILE *output_file;
+    
+    printf("\n=== Testing Extracting File ===\n");
+    printf("Extracting inode %d to file %s\n", inode_num, output_filename);
+    file_size = stat(inode_num);
+    if (file_size < 0) {
+      print_error(file_size);
+      return -1;
+    }
+    printf("File size: %d bytes\n", file_size);
+    
+    buffer = (uint8_t *)malloc(file_size);
+    if (!buffer) {
+      printf("Error: Failed to allocate memory\n");
+      return -1;
+    }
+
+    result = read(inode_num, buffer, file_size, 0);
+    if (result < 0) {
+      print_error(result);
+      free(buffer);
+      return -1;
+    }
+    
+    if (result != file_size) {
+      fprintf(stderr, "Warning: Read %d bytes, expected %d bytes\n", result, file_size);
+    }
+    
+    output_file = fopen(output_filename, "wb");
+    
+    if (!output_file) {
+        printf("Error: Could not create output file %s\n", output_filename);
+        free(buffer);
+        return -1;  
+    }
+
+    if (fwrite(buffer, 1, result, output_file) != result) {
+        printf("Error: Failed to write output file\n");
+        fclose(output_file);
+        free(buffer);
+        return -1;
+    }
+
+    fclose(output_file);
+    free(buffer);
+    printf("Successfully extracted inode %d to %s\n", inode_num, output_filename);
+    return 0;
+}
 
 int main(int argc, char *argv[]) {
     const char *disk_name = "disk_image.bin";
-    int num_inodes = 64;
-    int result;
+    int num_inodes, inode_num, result;
+    const char *output_filename = "extracted_file";
+    
+    if (argc < 4) {
+        printf("Usage: %s <disk_image> <inodes_number> <inode_num> <output_filename>\n", argv[0]);
+        printf("Exemple: %s disk_img.2 3 1 extracted_image.jpg\n", argv[0]);
+        return 1;
+    }
 
-    if (argc > 1) {
-        disk_name = argv[1];
-    }
-    if (argc > 2) {
-        num_inodes = atoi(argv[2]);
-    }
+    disk_name = argv[1];
+    num_inodes = atoi(argv[2]);
+    inode_num = atoi(argv[3]);
+    output_filename = argv[4];
 
     printf("===== SSFS Testing Program =====\n");
     printf("Disk image: %s\n", disk_name);
@@ -347,6 +402,11 @@ int main(int argc, char *argv[]) {
     test_basic_file_operations(disk_name);
     test_multiple_files();
     test_large_file();
+
+
+    result = extract_file(inode_num, output_filename);
+  
+
     // Unmount the disk
     printf("\nUnmounting the disk...\n");
     result = unmount();
@@ -356,11 +416,12 @@ int main(int argc, char *argv[]) {
     }
     printf("Disk unmounted successfully\n");
     printf("\n===== Testing complete =====\n");
+
+    
     return 0;
     // fs_core_init();
     // fs_create("fichier1");
     // fs_write("fichier1");
     // fs_read("fichier1");
     // fs_debug();
-    return 0;
 }
