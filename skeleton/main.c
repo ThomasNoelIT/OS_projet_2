@@ -308,73 +308,111 @@ void test_large_file() {
     free(verify_buffer);
 }
 
-int extract_file(int inode_num, const char *output_filename) {
-    int file_size, result;
-    uint8_t *buffer;
-    FILE *output_file;
-    
+// Add this function to your main.c
+void test_extract_file(const char* disk_name, int inode_num, const char* output_file) {
     printf("\n=== Testing Extracting File ===\n");
-    printf("Extracting inode %d to file %s\n", inode_num, output_filename);
-    file_size = stat(inode_num);
+    printf("Extracting inode %d to file %s\n", inode_num, output_file);
+    
+    // Get file size
+    int file_size = stat(inode_num);
     if (file_size < 0) {
-      print_error(file_size);
-      return -1;
+        print_error(file_size);
+        return;
     }
+    
     printf("File size: %d bytes\n", file_size);
     
-    buffer = (uint8_t *)malloc(file_size);
+    // Allocate buffer
+    uint8_t* buffer = malloc(file_size);
     if (!buffer) {
-      printf("Error: Failed to allocate memory\n");
-      return -1;
+        printf("Error: Failed to allocate memory\n");
+        return;
     }
-
-    result = read(inode_num, buffer, file_size, 0);
+    
+    // Read file content
+    int result = read(inode_num, buffer, file_size, 0);
     if (result < 0) {
-      print_error(result);
-      free(buffer);
-      return -1;
-    }
-    
-    if (result != file_size) {
-      fprintf(stderr, "Warning: Read %d bytes, expected %d bytes\n", result, file_size);
-    }
-    
-    output_file = fopen(output_filename, "wb");
-    
-    if (!output_file) {
-        printf("Error: Could not create output file %s\n", output_filename);
+        print_error(result);
         free(buffer);
-        return -1;  
+        return;
     }
-
-    if (fwrite(buffer, 1, result, output_file) != result) {
+    
+    printf("Read %d bytes\n", result);
+    
+    // Write to output file
+    FILE* output = fopen(output_file, "wb");
+    if (!output) {
+        printf("Error: Could not create output file\n");
+        free(buffer);
+        return;
+    }
+    
+    if (fwrite(buffer, 1, result, output) != result) {
         printf("Error: Failed to write output file\n");
-        fclose(output_file);
+        fclose(output);
         free(buffer);
-        return -1;
+        return;
     }
-
-    fclose(output_file);
+    
+    fclose(output);
     free(buffer);
-    printf("Successfully extracted inode %d to %s\n", inode_num, output_filename);
-    return 0;
+    
+    printf("File successfully extracted!\n");
 }
 
 int main(int argc, char *argv[]) {
     const char *disk_name = "disk_image.bin";
-    int num_inodes, inode_num, result;
-    const char *output_filename = "extracted_file";
+    int num_inodes = 64;
+    int result;
     
-    if (argc < 4) {
-        printf("Usage: %s <disk_image> <inodes_number> <inode_num> <output_filename>\n", argv[0]);
-        printf("Exemple: %s disk_img.2 3 1 extracted_image.jpg\n", argv[0]);
+    if (argc < 2) {
+        printf("Usage:\n");
+        printf("  Testing mode: %s [disk_name] [num_inodes]\n", argv[0]);
+        printf("  Extract mode: %s disk_name extract inode_num output_file\n", argv[0]);
         return 1;
     }
 
-    disk_name = argv[1];
-    num_inodes = atoi(argv[2]);
-    inode_num = atoi(argv[3]);
-    output_filename = argv[4];
+    // Check if extract mode
+    if (argc >= 5 && strcmp(argv[2], "extract") == 0) {
+        disk_name = argv[1];
+        int inode_num = atoi(argv[3]);
+        const char *output_file = argv[4];
+        
+        printf("Extract mode - Disk: %s, Inode: %d, Output: %s\n", 
+               disk_name, inode_num, output_file);
+        
+        // Mount the disk
+        printf("\nMounting disk...\n");
+        result = mount(disk_name);
+        if (result < 0) {
+            print_error(result);
+            return 1;
+        }
+        printf("Disk mounted successfully\n");
+        
+        // Extract the file
+        test_extract_file(disk_name, inode_num, output_file);
+        
+        // Unmount the disk
+        printf("\nUnmounting disk...\n");
+        result = unmount();
+        if (result < 0) {
+            print_error(result);
+            return 1;
+        }
+        printf("Disk unmounted successfully\n");
+        
+        return 0;
+    }
+    
+    // Otherwise, we're in testing mode
+    if (argc > 1) {
+        disk_name = argv[1];
+    }
+    
+    if (argc > 2) {
+        num_inodes = atoi(argv[2]);
+    }
 
     printf("===== SSFS Testing Program =====\n");
     printf("Disk image: %s\n", disk_name);
