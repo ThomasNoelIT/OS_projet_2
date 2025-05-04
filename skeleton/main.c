@@ -37,6 +37,8 @@ void print_error(int error_code) {
         printf("Disk format error\n");
     } else if (error_code == ERR_MEMORY_ALLOCATION) {
         printf("Memory allocation error\n");
+    } else if (error_code == ERR_INODE_NOT_IN_USE) {
+        printf("Inode not in use");
     } else {
         printf("Unknown error (code %d)\n", error_code);
     }
@@ -84,7 +86,7 @@ void test_basic_file_operations(const char* disk_name) {
         print_error(result);
         return;
     }
-    printf("Read %d bytes\n");
+    printf("Read %d bytes\n", result);
 
     // Verify content
     if (memcmp(write_buffer, read_buffer, result) == 0) {
