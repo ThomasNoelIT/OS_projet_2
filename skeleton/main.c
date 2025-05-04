@@ -439,11 +439,7 @@ int main(int argc, char *argv[]) {
     // Run tests
     test_basic_file_operations(disk_name);
     test_multiple_files();
-    test_large_file();
-
-
-    result = extract_file(inode_num, output_filename);
-  
+    test_large_file();  
 
     // Unmount the disk
     printf("\nUnmounting the disk...\n");
