@@ -21,12 +21,8 @@ void set_bitmap(uint8_t *bitmap, int index) {
     // bitmap[index / 8] |= (1 << (index % 8));
     int byte_index = index / 8;
     int bit_index = index % 8;
-    fprintf(stderr, "Setting bit %d in byte %d (addr: %p)\n", 
-            bit_index, byte_index, &bitmap[byte_index]);
     
-    fprintf(stderr, "About to modify bitmap at byte %d\n", byte_index);
     bitmap[byte_index] |= (1 << bit_index);
-    fprintf(stderr, "Modified bitmap successfully\n");
 }
 
 // Marque un bit dans le bitmap comme libre (0)

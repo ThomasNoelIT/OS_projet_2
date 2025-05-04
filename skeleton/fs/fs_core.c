@@ -94,26 +94,8 @@ int core_mount(DISK *disk) {
   memcpy(&superblock, block_buffer, sizeof(superblock_t));
   // Verify magic number
   if (memcmp(superblock.magic, MAGIC_NUMBER, sizeof(MAGIC_NUMBER)) != 0) {
-    fprintf(stderr, "Invalid magic number in superblock\n");
-    fprintf(stderr, "Expected :   ");
-    for(int i = 0; i < 8; i++) {
-      fprintf(stderr, "%04x ", MAGIC_NUMBER[i]);
-    }
-    fprintf(stderr, "\nFound:     ");
-    for (int i = 0; i < 8; i++) {
-      fprintf(stderr, "%04x ", superblock.magic[i]);
-    }
-    fprintf(stderr, "\n");
     return ERR_DISK_FORMAT_ERROR;
   }
-  printf("Superblock contents:\n");
-  printf("Magic numbers: ");
-  for (int i = 0; i < 8; i++) {
-    printf("%04x ", superblock.magic[i]);
-  }
-  printf("\nNumber of blocks: %u\n", superblock.num_blocks);
-  printf("Number of inode blocks: %u\n", superblock.num_inode_blocks);
-  printf("Block size: %u\n", superblock.block_size);
   
   if (superblock.num_blocks > disk->size_in_sectors) {
     fprintf(stderr, "Error: Invalid number of blocks in superblock: %u (disk has %u sectors)\n", 
@@ -133,13 +115,11 @@ int core_mount(DISK *disk) {
   // Init the block bitmap
   uint32_t total_blocks = superblock.num_blocks;
   uint32_t bitmap_size = (total_blocks + 7) / 8;
-  fprintf(stderr, "Allocating bitmap of size %u bytes for %u blocks\n", bitmap_size, total_blocks);
 
   block_bitmap = calloc(bitmap_size, 1);
   if (block_bitmap == NULL) {
     return ERR_MEMORY_ALLOCATION;
   }
-  printf("Allocation done\n");
 
   // Init the inode bitmap
   uint32_t inode_bitmap_size = (total_inodes + 7) / 8;
@@ -159,7 +139,6 @@ int core_mount(DISK *disk) {
             i, superblock.num_blocks);
       continue;
     }
-    printf("Attempting to mark block %u\n", i);
     set_bitmap(block_bitmap, i);
   }
   

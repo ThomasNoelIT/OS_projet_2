@@ -143,6 +143,172 @@ void test_basic_file_operations(const char* disk_name) {
     print_error(result);
 }
 
+void test_multiple_files() {
+    int inodes[5];
+    int result;
+    uint8_t buffer[BUFFER_SIZE];
+    
+    printf("\n=== Testing Multiple Files ===\n");
+    
+    // Create multiple files
+    printf("Creating 5 files...\n");
+    for (int i = 0; i < 5; i++) {
+        inodes[i] = create();
+        if (inodes[i] < 0) {
+            print_error(inodes[i]);
+            return;
+        }
+        printf("Created file with inode %d\n", inodes[i]);
+        
+        // Write unique content to each file
+        memset(buffer, 'A' + i, 1024);
+        result = write(inodes[i], buffer, 1024, 0);
+        if (result < 0) {
+            print_error(result);
+            return;
+        }
+    }
+    
+    // Verify each file
+    printf("Verifying file contents...\n");
+    for (int i = 0; i < 5; i++) {
+        memset(buffer, 0, BUFFER_SIZE);
+        result = read(inodes[i], buffer, 1024, 0);
+        if (result < 0) {
+            print_error(result);
+            return;
+        }
+        
+        // Check if all bytes have the expected value
+        int valid = 1;
+        for (int j = 0; j < 1024; j++) {
+            if (buffer[j] != ('A' + i)) {
+                valid = 0;
+                break;
+            }
+        }
+        
+        printf("File %d verification: %s\n", i, valid ? "SUCCESS" : "FAILED");
+    }
+    
+    // Delete files
+    printf("Deleting files...\n");
+    for (int i = 0; i < 5; i++) {
+        result = delete(inodes[i]);
+        if (result < 0) {
+            print_error(result);
+            return;
+        }
+        printf("Deleted file with inode %d\n", inodes[i]);
+    }
+}
+
+void test_large_file() {
+    int inode, result;
+    uint8_t *large_buffer;
+    uint8_t *verify_buffer;
+    const int large_size = 100 * 1024; // 100 KB
+    
+    printf("\n=== Testing Large File Handling ===\n");
+    
+    // Allocate buffers
+    large_buffer = malloc(large_size);
+    verify_buffer = malloc(large_size);
+    
+    if (!large_buffer || !verify_buffer) {
+        printf("Error: Failed to allocate memory for large file test\n");
+        if (large_buffer) free(large_buffer);
+        if (verify_buffer) free(verify_buffer);
+        return;
+    }
+    
+    // Initialize buffer with pattern
+    for (int i = 0; i < large_size; i++) {
+        large_buffer[i] = i % 256;
+    }
+    
+    // Create a file
+    inode = create();
+    if (inode < 0) {
+        print_error(inode);
+        free(large_buffer);
+        free(verify_buffer);
+        return;
+    }
+    printf("Created file with inode %d\n", inode);
+    
+    // Write large data in chunks
+    printf("Writing %d KB of data...\n", large_size / 1024);
+    int chunk_size = 8 * 1024; // 8 KB chunks
+    int total_written = 0;
+    
+    for (int offset = 0; offset < large_size; offset += chunk_size) {
+        int bytes_to_write = (offset + chunk_size <= large_size) ? chunk_size : (large_size - offset);
+        result = write(inode, large_buffer + offset, bytes_to_write, offset);
+        if (result < 0) {
+            print_error(result);
+            free(large_buffer);
+            free(verify_buffer);
+            return;
+        }
+        total_written += result;
+        printf("Progress: %d%% (%d KB / %d KB)\r", total_written * 100 / large_size, 
+               total_written / 1024, large_size / 1024);
+    }
+    printf("\nWrote %d bytes in total\n", total_written);
+    
+    // Check file size
+    result = stat(inode);
+    if (result < 0) {
+        print_error(result);
+        free(large_buffer);
+        free(verify_buffer);
+        return;
+    }
+    printf("File size: %d bytes\n", result);
+    
+    // Read back and verify
+    printf("Reading and verifying data...\n");
+    int total_read = 0;
+    
+    for (int offset = 0; offset < large_size; offset += chunk_size) {
+        int bytes_to_read = (offset + chunk_size <= large_size) ? chunk_size : (large_size - offset);
+        memset(verify_buffer + offset, 0, bytes_to_read);
+        result = read(inode, verify_buffer + offset, bytes_to_read, offset);
+        if (result < 0) {
+            print_error(result);
+            free(large_buffer);
+            free(verify_buffer);
+            return;
+        }
+        total_read += result;
+        printf("Progress: %d%% (%d KB / %d KB)\r", total_read * 100 / large_size, 
+               total_read / 1024, large_size / 1024);
+    }
+    printf("\nRead %d bytes in total\n", total_read);
+    
+    // Verify content
+    if (memcmp(large_buffer, verify_buffer, large_size) == 0) {
+        printf("Large file verification: SUCCESS\n");
+    } else {
+        printf("Large file verification: FAILED\n");
+        // Find first mismatch
+        for (int i = 0; i < large_size; i++) {
+            if (large_buffer[i] != verify_buffer[i]) {
+                printf("First mismatch at offset %d: wrote %d, read %d\n", 
+                       i, large_buffer[i], verify_buffer[i]);
+                break;
+            }
+        }
+    }
+    
+    // Clean up
+    delete(inode);
+    free(large_buffer);
+    free(verify_buffer);
+}
+
+
 int main(int argc, char *argv[]) {
     const char *disk_name = "disk_image.bin";
     int num_inodes = 64;
@@ -179,7 +345,8 @@ int main(int argc, char *argv[]) {
 
     // Run tests
     test_basic_file_operations(disk_name);
-
+    test_multiple_files();
+    test_large_file();
     // Unmount the disk
     printf("\nUnmounting the disk...\n");
     result = unmount();
