@@ -8,53 +8,37 @@
 #define BUFFER_SIZE 4096
 
 void print_error(int error_code) {
-    if (error_code != 0) {
-      return;
-    }
-    printf("Error code: ");
-
-    switch (error_code) {
-        case vdisk_ENODISK:
-            printf("No disk\n");
-            break;
-        case vdisk_EACCESS:
-            printf("Access denied\n");
-            break;
-        case vdisk_ENOEXIST:
-            printf("Disk does not exist\n");
-            break;
-        case vdisk_EEXCEED:
-            printf("Sector exceeds disk size\n");
-            break;
-        case vdisk_ESECTOR:
-            printf("Damaged sector\n");
-            break;
-        case vdisk_ENOSPACE:
-            printf("No space left on disk\n");
-            break;
-        case ERR_NO_DISK_MOUNTED:
-            printf("No disk mounted\n");
-            break;
-        case ERR_DISK_ALREADY_MOUNTED:
-            printf("Disk already mounted\n");
-            break;
-        case ERR_INVALID_ARGUMENT:
-            printf("Invalid argument\n");
-            break;
-        case ERR_INODE_NOT_FOUND:
-            printf("Inode not found\n");
-            break;
-        case ERR_INODE_IN_USE:
-            printf("Inode already in use\n");
-            break;
-        case ERR_DISK_FORMAT_ERROR:
-            printf("Disk format error\n");
-            break;
-        case ERR_MEMORY_ALLOCATION:
-            printf("Memory allocation error\n");
-            break;
-        default:
-            printf("Unknown error (code %d)\n", error_code);
+    if (error_code >= 0) return;
+    
+    printf("Error: ");
+    if (error_code == vdisk_ENODISK) {
+        printf("No disk\n");
+    } else if (error_code == vdisk_EACCESS) {
+        printf("Access denied\n");
+    } else if (error_code == vdisk_ENOEXIST) {
+        printf("Disk does not exist\n");
+    } else if (error_code == vdisk_EEXCEED) {
+        printf("Sector exceeds disk size\n");
+    } else if (error_code == vdisk_ESECTOR) {
+        printf("Damaged sector\n");
+    } else if (error_code == vdisk_ENOSPACE) {
+        printf("No space left on disk\n");
+    } else if (error_code == ERR_NO_DISK_MOUNTED) {
+        printf("No disk mounted\n");
+    } else if (error_code == ERR_DISK_ALREADY_MOUNTED) {
+        printf("Disk already mounted\n");
+    } else if (error_code == ERR_INVALID_ARGUMENT) {
+        printf("Invalid argument\n");
+    } else if (error_code == ERR_INODE_NOT_FOUND) {
+        printf("Inode not found\n");
+    } else if (error_code == ERR_INODE_IN_USE) {
+        printf("Inode already in use\n");
+    } else if (error_code == ERR_DISK_FORMAT_ERROR) {
+        printf("Disk format error\n");
+    } else if (error_code == ERR_MEMORY_ALLOCATION) {
+        printf("Memory allocation error\n");
+    } else {
+        printf("Unknown error (code %d)\n", error_code);
     }
 }
 
