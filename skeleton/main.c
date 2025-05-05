@@ -330,6 +330,7 @@ void test_extract_file(const char* disk_name, int inode_num, const char* output_
     }
     
     // Read file content
+    printf("Attempting to read file with inode %d (size: %d bytes)\n", inode_num, file_size);
     int result = read(inode_num, buffer, file_size, 0);
     if (result < 0) {
         print_error(result);
@@ -338,6 +339,11 @@ void test_extract_file(const char* disk_name, int inode_num, const char* output_
     }
     
     printf("Read %d bytes\n", result);
+    printf("First 16 bytes of file: \n");
+    for (int i = 0; i < 16 && i < result; i++) {
+        printf("%02x ", buffer[i]);
+    }
+    printf("\n");
     
     // Write to output file
     FILE* output = fopen(output_file, "wb");
@@ -380,12 +386,6 @@ int main(int argc, char *argv[]) {
         
         printf("Extract mode - Disk: %s, Inode: %d, Output: %s\n", 
                disk_name, inode_num, output_file);
-
-        result = format(disk_name, num_inodes);
-        if (result < 0) {
-            print_error(result);
-            return 1;
-        }
         
         // Mount the disk
         printf("\nMounting disk...\n");
@@ -397,8 +397,9 @@ int main(int argc, char *argv[]) {
         printf("Disk mounted successfully\n");
         
         // Extract the file
+        printf("Entering extraction function\n");
         test_extract_file(disk_name, inode_num, output_file);
-        
+        printf("Exiting extraction function\n");
         // Unmount the disk
         printf("\nUnmounting disk...\n");
         result = unmount();

@@ -12,7 +12,8 @@ static uint8_t *block_bitmap = NULL;  //bitmap for block allocation
 static uint8_t *inode_bitmap = NULL;  //bitmap for inode allocation
 
 static const uint16_t MAGIC_NUMBER[8] = {
-  0xf055, 0x4c49, 0x4547, 0x4549, 0x4e46, 0x4f30, 0x3934, 0x300f
+  0x55f0, 0x494c, 0x4745, 0x4945, 0x464e, 0x304f, 0x3439, 0x0f30
+  //0xf055, 0x4c49, 0x4547, 0x4549, 0x4e46, 0x4f30, 0x3934, 0x300f
 };
 
 typedef struct {
@@ -97,7 +98,7 @@ int core_mount(DISK *disk) {
   printf("Raw superblock bytes:\n");
   for (int i = 0; i < 32; i++) {
     printf("%02x ", block_buffer[i]);
-    if((i+1) % 8 == 0) printf("\n");
+    if((i+1) % 16 == 0) printf("\n");
   }
   printf("\n");
 
@@ -105,7 +106,7 @@ int core_mount(DISK *disk) {
   
   printf("Superblock values:\n");
   printf("Magic: ");
-  for (int i = 0; i < 8; i++) {
+  for (int i = 0; i < sizeof(sizeof(MAGIC_NUMBER)); i++) {
     printf("%04x ", superblock.magic[i]);
   }
   printf("\nNum_blocks: %u\n", superblock.num_blocks);
@@ -493,7 +494,8 @@ int core_read(DISK *disk, int inode_num, uint8_t *data, int len, int offset) {
     if (offset >= inode->size) {
         return 0;  // Nothing to read
     }
-    
+    printf("Inode %d: Direct blocks: [%d, %d, %d, %d]\n", inode_num,
+           inode->direct[0], inode->direct[1], inode->direct[2], inode->direct[3]); 
     int bytes_to_read = len;
     if (offset + bytes_to_read > inode->size) {
         bytes_to_read = inode->size - offset;
