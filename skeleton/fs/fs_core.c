@@ -499,69 +499,6 @@ int core_stat(DISK *disk, int inode_num)
   return ERR_INODE_NOT_FOUND;
 }
 
-int read_from_indirect_block(DISK *disk, uint32_t indirect_block_num,
-                             uint8_t *data, int bytes_to_read, int *bytes_read,
-                             int *current_offset, uint32_t start_logical_block)
-{
-
-  printf("DEBUG: Reading from indirect block %u\n", indirect_block_num);
-  printf("DEBUG: Current offset: %d, bytes_read: %d, bytes_to_read: %d\n", *current_offset, *bytes_read, bytes_to_read);
-  printf("DEBUG: Start logical block: %u\n", start_logical_block);
-  uint8_t indirect_buffer[BLOCK_SIZE];
-  uint8_t temp_buffer[BLOCK_SIZE];
-  int res;
-
-  res = vdisk_read(disk, indirect_block_num, indirect_buffer);
-  if (res != 0)
-  {
-    return res;
-  }
-
-  uint32_t *block_ptrs = (uint32_t *)indirect_buffer;
-  printf("DEBUG: First 8 pointers in indirect block: \n");
-  for (int i = 0; i < 8 && i < BLOCK_SIZE / sizeof(uint32_t); i++)
-  {
-    printf("%u ", block_ptrs[i]);
-  }
-  printf("\n");
-
-  for (uint32_t i = 0; i < BLOCK_SIZE / sizeof(uint32_t) && *bytes_read < bytes_to_read; i++)
-  {
-    if (block_ptrs[i] == 0)
-    {
-      continue;
-    }
-
-    uint32_t logical_block = start_logical_block + i;
-
-    if ((*current_offset / BLOCK_SIZE) > logical_block)
-    {
-      continue;
-    }
-
-    uint32_t block_offset = 0;
-    if (logical_block == *current_offset / BLOCK_SIZE)
-    {
-      block_offset = *current_offset % BLOCK_SIZE;
-    }
-
-    uint32_t block_available = BLOCK_SIZE - block_offset;
-
-    res = vdisk_read(disk, block_ptrs[i], temp_buffer);
-    if (res != 0)
-    {
-      return res;
-    }
-
-    int block_bytes_to_read = ((bytes_to_read - *bytes_read) < block_available) ? (bytes_to_read - *bytes_read) : block_available;
-
-    memcpy(data + *bytes_read, temp_buffer + block_offset, block_bytes_to_read);
-    *bytes_read += block_bytes_to_read;
-    *current_offset += block_bytes_to_read;
-  }
-  printf("DEBUG: Read %d bytes from indirect block\n", *bytes_read);
-  return 0;
-}
 
 int core_read(DISK *disk, int inode_num, uint8_t *data, int len, int offset)
 {
