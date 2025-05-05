@@ -590,156 +590,142 @@ int core_read(DISK *disk, int inode_num, uint8_t *data, int len, int offset)
 
   if (offset >= inode->size)
   {
-    return 0; // Nothing to read
+    return 0;
   }
+
   int bytes_to_read = len;
   if (offset + bytes_to_read > inode->size)
   {
     bytes_to_read = inode->size - offset;
   }
 
+  uint32_t ptrs_per_block = BLOCK_SIZE / sizeof(uint32_t);
+  uint32_t direct_blocks = 4;
+  uint32_t indirect1_blocks = ptrs_per_block;
+  uint32_t indirect2_blocks = ptrs_per_block * ptrs_per_block;
+
+  uint32_t start_block = offset / BLOCK_SIZE;
+  uint32_t end_block = (offset + bytes_to_read - 1) / BLOCK_SIZE;
+
+  printf("DEBUG: Reading from logical blocks %u to %u\n", start_block, end_block);
+
   int bytes_read = 0;
-  int current_offset = offset;
   uint8_t temp_buffer[BLOCK_SIZE];
 
-  for (int i = 0; i < 4 && bytes_read < bytes_to_read; i++)
+  for (uint32_t logical_block = start_block;
+       logical_block <= end_block && bytes_read < bytes_to_read;
+       logical_block++)
   {
-    if (inode->direct[i] == 0)
+    uint32_t physical_block = 0;
+
+    if (logical_block < direct_blocks)
     {
-      continue;
+      // Direct block
+      physical_block = inode->direct[logical_block];
+      printf("DEBUG: Logical block %u maps to direct block %u\n",
+             logical_block, physical_block);
     }
-
-    uint32_t block_offset = current_offset % BLOCK_SIZE;
-    uint32_t block_available = BLOCK_SIZE - block_offset;
-
-    if (current_offset / BLOCK_SIZE > i)
+    else if (logical_block < direct_blocks + indirect1_blocks)
     {
-      continue;
-    }
-
-    res = vdisk_read(disk, inode->direct[i], temp_buffer);
-    if (res != 0)
-    {
-      return bytes_read > 0 ? bytes_read : res;
-    }
-
-    int block_bytes_to_read = (bytes_to_read - bytes_read < block_available) ? (bytes_to_read - bytes_read) : block_available;
-
-    memcpy(data + bytes_read, temp_buffer + block_offset, block_bytes_to_read);
-    bytes_read += block_bytes_to_read;
-    current_offset += block_bytes_to_read;
-  }
-
-  // If we need to read from the indirect1 pointer
-  if (bytes_read < bytes_to_read && inode->indirect1 != 0)
-  {
-    printf("DEBUG: Using inidrect1 pointer: %u\n", inode->indirect1);
-    uint32_t indirect_start_block = 4; // After the 4 direct blocks
-    res = read_from_indirect_block(disk, inode->indirect1,
-                                   data + bytes_read, bytes_to_read - bytes_read,
-                                   &bytes_read, &current_offset, indirect_start_block);
-    printf("DEBUG: After indirect1, bytes_read: %d\n", bytes_read);
-    if (res != 0 && bytes_read == 0)
-    {
-      return res;
-    }
-  }
-
-  if (bytes_read < bytes_to_read && inode->indirect2 != 0)
-  {
-    printf("DEBUG: Using indirect2 pointer: %u\n", inode->indirect2);
-    uint8_t doubly_indirect_buffer[BLOCK_SIZE];
-    res = vdisk_read(disk, inode->indirect2, doubly_indirect_buffer);
-    if (res != 0)
-    {
-      return bytes_read > 0 ? bytes_read : res;
-    }
-
-    uint32_t *indirect_ptrs = (uint32_t *)doubly_indirect_buffer;
-    uint32_t ptrs_per_block = BLOCK_SIZE / sizeof(uint32_t);
-    uint32_t indirect2_start_block = 4 + ptrs_per_block;
-
-    printf("DEBUG: Indirect2 block contains pointers: ");
-    for (int i = 0; i < 8; i++)
-    {
-      printf("%u ", indirect_ptrs[i]);
-    }
-    printf("... (total: %u pointers)\n", ptrs_per_block);
-
-    for (uint32_t i = 0; i < ptrs_per_block && bytes_read < bytes_to_read; i++)
-    {
-      if (indirect_ptrs[i] == 0)
+      // Indirect1 block
+      if (inode->indirect1 == 0)
       {
-        continue;
+        printf("DEBUG: No indirect1 pointer for logical block %u\n", logical_block);
+        break;
       }
 
-      uint32_t start_logical_block = indirect2_start_block + i * ptrs_per_block;
-      uint32_t current_logical_block = current_offset / BLOCK_SIZE;
+      uint32_t indirect_idx = logical_block - direct_blocks;
 
-      if (start_logical_block + ptrs_per_block <= current_logical_block)
-      {
-        continue;
-      }
-      printf("DEBUG: Reading from indirect block %u\n", indirect_ptrs[i]);
-      printf("DEBUG: Current offset: %d, bytes_read: %d, bytes_to_read: %d\n", current_offset, bytes_read, bytes_to_read - bytes_read);
-      printf("DEBUG: Start logical block: %u\n", start_logical_block);
-
-      uint32_t indirect_buffer[BLOCK_SIZE];
-      res = vdisk_read(disk, indirect_ptrs[i], indirect_buffer);
+      res = vdisk_read(disk, inode->indirect1, temp_buffer);
       if (res != 0)
       {
-        continue;
+        printf("DEBUG: Error reading indirect1 block: %d\n", res);
+        break;
+      }
+
+      uint32_t *block_ptrs = (uint32_t *)temp_buffer;
+      physical_block = block_ptrs[indirect_idx];
+
+      printf("DEBUG: Logical block %u maps to indirect1[%u] = %u\n",
+             logical_block, indirect_idx, physical_block);
+    }
+    else if (logical_block < direct_blocks + indirect1_blocks + indirect2_blocks)
+    {
+      // Indirect2 block
+      if (inode->indirect2 == 0)
+      {
+        printf("DEBUG: No indirect2 pointer for logical block %u\n", logical_block);
+        break;
+      }
+
+      uint32_t indirect2_offset = logical_block - (direct_blocks + indirect1_blocks);
+      uint32_t indirect2_idx = indirect2_offset / ptrs_per_block;
+      uint32_t indirect_idx = indirect2_offset % ptrs_per_block;
+
+      // Doubly indirect block
+      res = vdisk_read(disk, inode->indirect2, temp_buffer);
+      if (res != 0)
+      {
+        printf("DEBUG: Error reading indirect2 block: %d\n", res);
+        break;
+      }
+
+      uint32_t *indirect_ptrs = (uint32_t *)temp_buffer;
+      uint32_t indirect_block = indirect_ptrs[indirect2_idx];
+
+      if (indirect_block == 0)
+      {
+        printf("DEBUG: No indirect block at indirect2[%u] for logical block %u\n",
+               indirect2_idx, logical_block);
+        break;
+      }
+
+      // Read the indirect block pointed to by the entry in the indirect2 block
+      uint8_t indirect_buffer[BLOCK_SIZE];
+      res = vdisk_read(disk, indirect_block, indirect_buffer);
+      if (res != 0)
+      {
+        printf("DEBUG: Error reading indirect block %u: %d\n", indirect_block, res);
+        break;
       }
 
       uint32_t *block_ptrs = (uint32_t *)indirect_buffer;
-      printf("DEBUG: First 8 pointers in indirect block:\n");
-      for (int j = 0; j < 8; j++)
-      {
-        printf("%u ", block_ptrs[j]);
-      }
-      printf("\n");
+      physical_block = block_ptrs[indirect_idx];
 
-      int old_bytes_read = bytes_read;
-
-      for (uint32_t j = 0; j < ptrs_per_block && bytes_read < bytes_to_read; j++)
-      {
-        if (block_ptrs[j] == 0)
-        {
-          continue;
-        }
-
-        uint32_t logical_block = start_logical_block + j;
-
-        if (logical_block < current_logical_block)
-        {
-          continue;
-        }
-
-        uint32_t block_offset = 0;
-        if (logical_block == current_logical_block)
-        {
-          block_offset = current_offset % BLOCK_SIZE;
-        }
-
-        uint32_t block_available = BLOCK_SIZE - block_offset;
-
-        uint8_t data_buffer[BLOCK_SIZE];
-        res = vdisk_read(disk, block_ptrs[j], data_buffer);
-        if (res != 0)
-        {
-          continue;
-        }
-        int block_bytes_to_read = (bytes_to_read - bytes_read < block_available) ? (bytes_to_read - bytes_read) : block_available;
-
-        memcpy(data + bytes_read, data_buffer + block_offset, block_bytes_to_read);
-        bytes_read += block_bytes_to_read;
-        current_offset += block_bytes_to_read;
-        current_logical_block = current_offset / BLOCK_SIZE;
-      }
-      printf("DEBUG: Read %d bytes from indirect block\n", bytes_read - old_bytes_read);
+      printf("DEBUG: Logical block %u maps to indirect2[%u][%u] = %u\n",
+             logical_block, indirect2_idx, indirect_idx, physical_block);
     }
-  }
+    if (physical_block == 0)
+    {
+      printf("DEBUG: Physical block for logical block %u is 0 (not allocated)\n",
+             logical_block);
+      continue;
+    }
 
+    // Read the data block
+    res = vdisk_read(disk, physical_block, temp_buffer);
+    if (res != 0)
+    {
+      printf("DEBUG: Error reading data block %u: %d\n", physical_block, res);
+      break;
+    }
+    uint32_t block_offset = 0;
+    if (logical_block == start_block)
+    {
+      block_offset = offset % BLOCK_SIZE;
+    }
+
+    uint32_t block_available = BLOCK_SIZE - block_offset;
+    int block_bytes_to_read = (bytes_to_read - bytes_read < block_available) ? (bytes_to_read - bytes_read) : block_available;
+
+    printf("DEBUG: Reading %d bytes from block %u (offset %u)\n",
+           block_bytes_to_read, physical_block, block_offset);
+
+    // Copy data from this block
+    memcpy(data + bytes_read, temp_buffer + block_offset, block_bytes_to_read);
+    bytes_read += block_bytes_to_read;
+  }
+  printf("DEBUG: Total bytes read: %d\n", bytes_read);
   return bytes_read;
 }
 
