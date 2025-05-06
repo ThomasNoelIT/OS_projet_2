@@ -35,7 +35,7 @@ typedef struct
 static superblock_t superblock;
 static uint32_t total_inodes = 0;
 
-int core_format(char *disk_name, int inodes)
+int core_format(const char *disk_name, int inodes)
 {
   DISK disk;
   uint8_t block_buffer[BLOCK_SIZE];
@@ -117,7 +117,7 @@ int core_mount(DISK *disk)
 
   printf("Superblock values:\n");
   printf("Magic: ");
-  for (int i = 0; i < sizeof(sizeof(MAGIC_NUMBER)); i++)
+  for (size_t i = 0; i < sizeof(sizeof(MAGIC_NUMBER)); i++)
   {
     printf("%04x ", superblock.magic[i]);
   }
@@ -500,10 +500,9 @@ int core_stat(DISK *disk, int inode_num)
   return ERR_INODE_NOT_FOUND;
 }
 
-
 int core_read(DISK *disk, int inode_num, uint8_t *data, int len, int offset)
 {
-  if (inode_num < 0 || inode_num >= total_inodes)
+  if (inode_num < 0 || (uint32_t)inode_num >= total_inodes)
   {
     return ERR_INODE_NOT_FOUND;
   }
@@ -526,13 +525,13 @@ int core_read(DISK *disk, int inode_num, uint8_t *data, int len, int offset)
 
   inode_t *inode = (inode_t *)(block_buffer + (inode_offset * sizeof(inode_t)));
 
-  if (offset >= inode->size)
+  if ((uint32_t)offset >= inode->size)
   {
     return 0;
   }
 
-  int bytes_to_read = len;
-  if (offset + bytes_to_read > inode->size)
+  uint32_t bytes_to_read = len;
+  if ((uint32_t)offset + bytes_to_read > inode->size)
   {
     bytes_to_read = inode->size - offset;
   }
@@ -547,7 +546,7 @@ int core_read(DISK *disk, int inode_num, uint8_t *data, int len, int offset)
 
   printf("DEBUG: Reading from logical blocks %u to %u\n", start_block, end_block);
 
-  int bytes_read = 0;
+  uint32_t bytes_read = 0;
   uint8_t temp_buffer[BLOCK_SIZE];
 
   for (uint32_t logical_block = start_block;
@@ -669,7 +668,7 @@ int core_read(DISK *disk, int inode_num, uint8_t *data, int len, int offset)
 
 int core_write(DISK *disk, int inode_num, uint8_t *data, int len, int offset)
 {
-  if (inode_num < 0 || inode_num >= total_inodes)
+  if (inode_num < 0 || (uint32_t)inode_num >= total_inodes)
   {
     return ERR_INODE_NOT_FOUND;
   }
@@ -697,7 +696,7 @@ int core_write(DISK *disk, int inode_num, uint8_t *data, int len, int offset)
   uint32_t new_size = (end_pos > original_size) ? end_pos : original_size;
 
   uint32_t start_block = offset / BLOCK_SIZE;
-  uint32_t end_block = (end_pos - 1) / BLOCK_SIZE;
+  // uint32_t end_block = (end_pos - 1) / BLOCK_SIZE;
 
   uint32_t ptrs_per_block = BLOCK_SIZE / sizeof(uint32_t);
   uint32_t max_blocks = 4 + ptrs_per_block + ptrs_per_block * ptrs_per_block;
@@ -708,7 +707,7 @@ int core_write(DISK *disk, int inode_num, uint8_t *data, int len, int offset)
     len = max_file_size - offset;
     end_pos = max_file_size;
     new_size = (end_pos > original_size) ? end_pos : original_size;
-    end_block = (end_pos - 1) / BLOCK_SIZE;
+    // end_block = (end_pos - 1) / BLOCK_SIZE;
 
     if (len <= 0)
     {
@@ -720,7 +719,7 @@ int core_write(DISK *disk, int inode_num, uint8_t *data, int len, int offset)
   uint32_t current_offset = offset;
   uint8_t temp_buffer[BLOCK_SIZE];
 
-  for (int i = 0; i < 4 && bytes_written < len; i++)
+  for (uint32_t i = 0; i < 4 && bytes_written < len; i++)
   {
     if (start_block > i)
     {
@@ -760,7 +759,7 @@ int core_write(DISK *disk, int inode_num, uint8_t *data, int len, int offset)
 
     uint32_t block_offset = current_offset % BLOCK_SIZE;
     uint32_t block_available = BLOCK_SIZE - block_offset;
-    int block_bytes_to_write = (len - bytes_written < block_available) ? (len - bytes_written) : block_available;
+    uint32_t block_bytes_to_write = ((uint32_t)(len - bytes_written) < block_available) ? (uint32_t)(len - bytes_written) : block_available;
 
     memcpy(temp_buffer + block_offset, data + bytes_written, block_bytes_to_write);
 
@@ -862,7 +861,7 @@ int core_write(DISK *disk, int inode_num, uint8_t *data, int len, int offset)
 
         uint32_t block_offset = current_offset % BLOCK_SIZE;
         uint32_t block_available = BLOCK_SIZE - block_offset;
-        int block_bytes_to_write = (len - bytes_written < block_available) ? (len - bytes_written) : block_available;
+        uint32_t block_bytes_to_write = ((uint32_t)(len - bytes_written) < block_available) ? (uint32_t)(len - bytes_written) : block_available;
 
         memcpy(temp_buffer + block_offset, data + bytes_written, block_bytes_to_write);
 
@@ -1029,7 +1028,7 @@ int core_write(DISK *disk, int inode_num, uint8_t *data, int len, int offset)
 
           uint32_t block_offset = current_offset % BLOCK_SIZE;
           uint32_t block_available = BLOCK_SIZE - block_offset;
-          int block_bytes_to_write = (len - bytes_written < block_available) ? (len - bytes_written) : block_available;
+          uint32_t block_bytes_to_write = ((uint32_t)(len - bytes_written) < block_available) ? (uint32_t)(len - bytes_written) : block_available;
 
           memcpy(temp_buffer + block_offset, data + bytes_written, block_bytes_to_write);
 

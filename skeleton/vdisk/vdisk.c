@@ -15,16 +15,22 @@
 
 const int VDISK_SECTOR_SIZE = 1024;
 
-int vdisk_on(char *filename, DISK *diskp) {
+int vdisk_on(const char *filename, DISK *diskp)
+{
     FILE *vdisk = fopen(filename, "r+b");
     diskp->fp = vdisk;
-    if (vdisk == NULL) {
-        if (errno == EACCES) {
+    if (vdisk == NULL)
+    {
+        if (errno == EACCES)
+        {
             return vdisk_EACCESS;
         }
-        if (errno == ENOENT) {
+        if (errno == ENOENT)
+        {
             return vdisk_ENOEXIST;
-        } else {
+        }
+        else
+        {
             return -1; // unknown error
         }
     }
@@ -34,7 +40,8 @@ int vdisk_on(char *filename, DISK *diskp) {
 
     fseek(vdisk, 0L, SEEK_END);
     diskp->size_in_sectors = ftell(vdisk) / VDISK_SECTOR_SIZE;
-    if (diskp->size_in_sectors == 0) {
+    if (diskp->size_in_sectors == 0)
+    {
         vdisk_off(diskp);
         return vdisk_ENODISK;
     }
@@ -42,43 +49,54 @@ int vdisk_on(char *filename, DISK *diskp) {
     return 0;
 }
 
-int seek_sector(DISK *diskp, uint32_t sector) {
+int seek_sector(DISK *diskp, uint32_t sector)
+{
     FILE *vdisk = diskp->fp;
-    if (vdisk == NULL) {
+    if (vdisk == NULL)
+    {
         return vdisk_ENODISK;
     }
-    if (sector >= diskp->size_in_sectors) {
+    if (sector >= diskp->size_in_sectors)
+    {
         return vdisk_EEXCEED;
     }
     fseek(vdisk, sector * diskp->sector_size, SEEK_SET);
     return 0;
 }
 
-inline int vdisk_read(DISK *diskp, uint32_t sector, uint8_t *buffer) {
+inline int vdisk_read(DISK *diskp, uint32_t sector, uint8_t *buffer)
+{
     int err = seek_sector(diskp, sector);
-    if (err) {
+    if (err)
+    {
         return err;
     }
-    if (fread(buffer, 1, diskp->sector_size, diskp->fp) != diskp->sector_size) {
+    if (fread(buffer, 1, diskp->sector_size, diskp->fp) != diskp->sector_size)
+    {
         return vdisk_ESECTOR;
     }
     return 0;
 }
 
-inline int vdisk_write(DISK *diskp, uint32_t sector, uint8_t *buffer) {
+inline int vdisk_write(DISK *diskp, uint32_t sector, uint8_t *buffer)
+{
     int err = seek_sector(diskp, sector);
-    if (err) {
+    if (err)
+    {
         return err;
     }
-    if (fwrite(buffer, 1, diskp->sector_size, diskp->fp) != diskp->sector_size) {
+    if (fwrite(buffer, 1, diskp->sector_size, diskp->fp) != diskp->sector_size)
+    {
         return vdisk_ESECTOR;
     }
     return 0;
 }
 
-int vdisk_sync(DISK *diskp) {
+int vdisk_sync(DISK *diskp)
+{
     FILE *vdisk = diskp->fp;
-    if (vdisk == NULL){
+    if (vdisk == NULL)
+    {
         return vdisk_ENODISK;
     }
     fflush(vdisk);
@@ -86,9 +104,11 @@ int vdisk_sync(DISK *diskp) {
     return 0;
 }
 
-void vdisk_off(DISK *diskp) {
+void vdisk_off(DISK *diskp)
+{
     FILE *vdisk = diskp->fp;
-    if (vdisk == NULL) {
+    if (vdisk == NULL)
+    {
         return;
     }
     fpurge(vdisk);

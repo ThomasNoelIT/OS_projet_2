@@ -7,7 +7,7 @@
 
 void fs_core_init(void);
 
-int core_format(char *disk_name, int inodes);
+int core_format(const char *disk_name, int inodes);
 
 int core_mount(DISK *disk);
 

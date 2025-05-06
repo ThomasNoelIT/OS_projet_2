@@ -7,10 +7,10 @@
 
 // Format a new virtual disk with 'inodes' number of inodes.
 // If inodes <= 0, default to 1.
-int format(char *disk_name, int inodes);
+int format(const char *disk_name, int inodes);
 
 // Mount a virtual disk.
-int mount(char *disk_name);
+int mount(const char *disk_name);
 
 // Unmount the currently mounted disk.
 int unmount();
