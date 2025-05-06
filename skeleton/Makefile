@@ -8,11 +8,9 @@ TARGET = bin/fs_test
 
 DIRS = bin bin/fs bin/vdisk
 
-# Valeurs par défaut pour disk_name et num_inodes
 DEFAULT_DISK_NAME = "disk_img.2"
 DEFAULT_NUM_INODES = 64
 
-# Si des variables sont définies via la ligne de commande, elles seront utilisées
 DISK_NAME ?= $(DEFAULT_DISK_NAME)
 NUM_INODES ?= $(DEFAULT_NUM_INODES)
 
