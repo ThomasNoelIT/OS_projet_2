@@ -308,7 +308,6 @@ void test_large_file() {
     free(verify_buffer);
 }
 
-// Add this function to your main.c
 void test_extract_file(const char* disk_name, int inode_num, const char* output_file) {
     printf("\n=== Testing Extracting File ===\n");
     printf("Extracting inode %d to file %s\n", inode_num, output_file);
@@ -412,7 +411,6 @@ int main(int argc, char *argv[]) {
         return 0;
     }
     
-    // Otherwise, we're in testing mode
     if (argc > 1) {
         disk_name = argv[1];
     }
@@ -458,11 +456,5 @@ int main(int argc, char *argv[]) {
     printf("Disk unmounted successfully\n");
     printf("\n===== Testing complete =====\n");
 
-    
     return 0;
-    // fs_core_init();
-    // fs_create("fichier1");
-    // fs_write("fichier1");
-    // fs_read("fichier1");
-    // fs_debug();
 }

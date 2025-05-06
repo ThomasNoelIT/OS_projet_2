@@ -332,12 +332,13 @@ int core_create(DISK *disk)
   {
     return res;
   }
-  // Verify if the inode is indeed available
+
   memcpy(&inode, block_buffer + inode_offset, sizeof(inode_t));
   if (inode.valid == 1)
   {
     return ERR_INODE_IN_USE;
   }
+
   // Initialize the inode
   inode.valid = 1;
   inode.size = 0;
@@ -888,7 +889,7 @@ int core_write(DISK *disk, int inode_num, uint8_t *data, int len, int offset)
 
   if (bytes_written < len)
   {
-    uint32_t indirect2_start_block = 4 + ptrs_per_block; // After direct and indirect1 blocks
+    uint32_t indirect2_start_block = 4 + ptrs_per_block;
 
     if (inode->indirect2 == 0 && start_block <= indirect2_start_block + ptrs_per_block * ptrs_per_block - 1)
     {
