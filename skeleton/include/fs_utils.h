@@ -2,6 +2,8 @@
 #define FS_UTILS_H
 
 #include <stdint.h>
+#include <string.h>
+#include "error.h"
 
 #define BLOCK_SIZE 1024
 

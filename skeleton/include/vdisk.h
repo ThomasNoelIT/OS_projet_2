@@ -1,8 +1,14 @@
 #ifndef VDISK_H
 #define VDISK_H
 
-#include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <errno.h>
+#include <string.h>
+#include <stdint.h>
+#include <bsd/string.h>
+
+#include "error.h"
 
 typedef struct
 {

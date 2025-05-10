@@ -1,7 +1,5 @@
-#include <string.h>
-#include <stdio.h>
-#include "fs_utils.h"
-#include "../include/error.h"
+
+#include "../include/fs_utils.h"
 
 // Remplit un bloc de données avec des zéros
 void clear_block(uint8_t *block)

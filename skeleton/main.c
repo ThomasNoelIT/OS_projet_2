@@ -444,6 +444,35 @@ void test_extract_file(int inode_num, const char *output_file)
     printf("File successfully extracted!\n");
 }
 
+void test_create_file()
+{
+    printf("\n[TEST] Testing file creation...\n");
+
+    int inode = create();
+    if (inode < 0)
+    {
+        printf(" File creation failed. Error code: %d\n", inode);
+        print_error(inode);
+        return;
+    }
+
+    printf(" File created successfully. Inode number: %d\n", inode);
+
+    const char *data = "Hello SSFS!";
+    int len = strlen(data);
+
+    int bytes_written = write(inode, (uint8_t *)data, len, 0);
+    if (bytes_written < 0)
+    {
+        printf(" Write failed. Error code: %d\n", bytes_written);
+        print_error(bytes_written);
+    }
+    else
+    {
+        printf(" %d bytes written to inode %d\n", bytes_written, inode);
+    }
+}
+
 int main(int argc, char *argv[])
 {
     const char *disk_name = "disk_image.bin";
@@ -543,6 +572,10 @@ int main(int argc, char *argv[])
         return 1;
     }
     printf("Disk unmounted successfully\n");
+
+    test_create_file();
+    printf("Disk mounted successfully\n");
+
     printf("\n===== Testing complete =====\n");
 
     return 0;

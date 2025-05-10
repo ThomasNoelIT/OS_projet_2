@@ -1,13 +1,5 @@
-#include <stdio.h>
-#include <stdint.h>
-#include <string.h>
-#include <stdlib.h>
 
 #include "../include/fs.h"
-#include "../include/vdisk.h"
-#include "../include/error.h"
-#include "fs_core.h"
-#include "fs_utils.h"
 
 // Static global pointer to the mounted disk (only one at a time allowed)
 static DISK mounted_disk;

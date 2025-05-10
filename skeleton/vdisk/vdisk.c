@@ -1,16 +1,4 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <errno.h>
 #include <unistd.h>
-#include <string.h>
-#include <bsd/string.h>
-
-#ifndef __APPLE__
-#include <stdio_ext.h>
-#define fpurge __fpurge
-#endif
-
-#include "../include/error.h"
 #include "../include/vdisk.h"
 
 const int VDISK_SECTOR_SIZE = 1024;
@@ -111,7 +99,6 @@ void vdisk_off(DISK *diskp)
     {
         return;
     }
-    fpurge(vdisk);
     fclose(vdisk);
     free(diskp->name);
     diskp->fp = NULL;
