@@ -1039,6 +1039,122 @@ void run_all_tests(void)
     test_create_file();
 }
 
+void test_import_file(const char *disk_name, const char *file_name)
+{
+    int result;
+    FILE *file;
+    uint8_t *buffer;
+    long file_size;
+    int inode = -1;
+    int write_result;
+    file = fopen(file_name, "rb");
+    if (!file)
+    {
+        printf("Error: Could not open file: %s\n", file_name);
+        return;
+    }
+
+    fseek(file, 0, SEEK_END);
+    file_size = ftell(file);
+    fseek(file, 0, SEEK_SET);
+
+    printf("File size: %ld bytes\n", file_size);
+
+    buffer = malloc(file_size);
+    if (!buffer)
+    {
+        printf("Error: Could not allocate memory for file\n");
+        fclose(file);
+        print_error(ERR_MEMORY_ALLOCATION);
+        exit(1);
+    }
+    size_t read_size = fread(buffer, 1, file_size, file);
+    fclose(file);
+    if (read_size != file_size)
+    {
+        printf("Error: Could not read the entire file (read %ld of %ld bytes)\n",
+               read_size, file_size);
+        free(buffer);
+        print_error(ERR_IO);
+        exit(1);
+    }
+
+    inode = create();
+    if (inode < 0)
+    {
+        printf("Failed to add file %s.\n", file_name);
+        print_error(inode);
+        unmount();
+        free(buffer);
+        exit(1);
+    }
+
+    int chunk_size = 4096; // Write in chunks to handle large files
+    int total_written = 0;
+
+    for (long offset = 0; offset < file_size; offset += chunk_size)
+    {
+        int bytes_to_write = (offset + chunk_size <= file_size) ? chunk_size : (file_size - offset);
+
+        write_result = write(inode, buffer + offset, bytes_to_write, offset);
+        if (write_result < 0)
+        {
+            print_error(write_result);
+            unmount();
+            free(buffer);
+            exit(1);
+        }
+        total_written += write_result;
+        printf("Progress: %d%% (%d/%ld bytes)\r",
+               (int)(total_written * 100 / file_size), total_written, file_size);
+    }
+    printf("\n");
+
+    result = stat(inode);
+    if (result != file_size)
+    {
+        printf("Warning: File size verification failed. Expected %ld, got %d bytes\n",
+               file_size, result);
+    }
+
+    if (result < 0)
+    {
+        print_error(result);
+        free(buffer);
+        exit(1);
+    }
+    free(buffer);
+
+    printf("File %s successfully added to the file system!\n", file_name);
+    printf("Inode number: %d\n", inode);
+    printf("To extract it later, use: ./fs_test %s extract %d output_file\n",
+           disk_name, inode);
+}
+
+void run_import_mode(const char *disk_name, char **file_name, int num_files)
+{
+
+    printf("Import mode - Disk: %s\n", disk_name);
+
+    printf("Entering import function\n");
+    printf("Adding %d file(s) to disk %s\n", num_files, disk_name);
+    for (int i = 0; i < num_files; i++)
+    {
+        test_import_file(disk_name, file_name[i]);
+    }
+
+    printf("Exiting import function\n");
+
+    printf("\nUnmounting disk...\n");
+    int result = unmount();
+    if (result < 0)
+    {
+        print_error(result);
+        exit(1);
+    }
+    printf("Disk unmounted successfully\n");
+}
+
 int main(int argc, char *argv[])
 {
     const char *disk_name = "disk_image.bin";
@@ -1048,8 +1164,19 @@ int main(int argc, char *argv[])
     {
         printf("Usage:\n");
         printf("  Testing mode: %s [disk_name] [num_inodes]\n", argv[0]);
-        printf("  Extract mode: %s disk_name extract inode_num output_file\n", argv[0]);
+        printf("  Import mode: %s [disk_name] import [file_name]\n", argv[0]);
+        printf("  Extract mode: %s [disk_name] extract [inode_num] [file_name]\n", argv[0]);
         return 1;
+    }
+
+    if (argc >= 3 && strcmp(argv[2], "import") == 0)
+    {
+
+        run_format_and_mount_tests(argv[1], num_inodes);
+        char **file_name = &argv[3];
+        int num_files = argc - 3;
+        run_import_mode(argv[1], file_name, num_files);
+        return 0;
     }
 
     if (argc >= 5 && strcmp(argv[2], "extract") == 0)
