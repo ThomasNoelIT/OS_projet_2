@@ -11,4 +11,5 @@
 #include "fs_core.h"
 
 int fs_core_delete(DISK *disk, int inode_num, int total_inodes, uint8_t *inode_bitmap);
+
 #endif

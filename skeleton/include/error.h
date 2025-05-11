@@ -20,4 +20,6 @@ extern const int ERR_INODE_IN_USE;
 extern const int ERR_DISK_FORMAT_ERROR;
 extern const int ERR_MEMORY_ALLOCATION;
 extern const int ERR_INODE_NOT_IN_USE;
+extern const int ERR_IO;
+
 #endif
