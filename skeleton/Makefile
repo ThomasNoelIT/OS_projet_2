@@ -8,14 +8,19 @@ SRCDIRS = . fs vdisk
 INCDIR = include
 BINDIR = bin
 
-# Rechercher tous les fichiers .c dans les sous-dossiers
-SRC = $(foreach dir,$(SRCDIRS),$(wildcard $(dir)/*.c))
+# Fichiers sources communs
+COMMON_SRC = $(foreach dir,$(SRCDIRS),$(filter-out ./main.c ./test.c, $(wildcard $(dir)/*.c)))
 
-# Générer les chemins .o dans bin/
-OBJ = $(patsubst %.c, $(BINDIR)/%.o, $(SRC))
+# Objets communs
+COMMON_OBJ = $(patsubst %.c,$(BINDIR)/%.o,$(COMMON_SRC))
 
-# Cible finale
-TARGET = $(BINDIR)/fs_test
+# Objets spécifiques
+MAIN_OBJ = $(BINDIR)/main.o
+TEST_OBJ = $(BINDIR)/test.o
+
+# Cibles finales
+MAIN_TARGET = $(BINDIR)/fs_main
+TEST_TARGET = $(BINDIR)/fs_test
 
 # Dossiers bin à créer
 DIRS = $(BINDIR) $(BINDIR)/fs $(BINDIR)/vdisk
@@ -27,27 +32,34 @@ DEFAULT_NUM_INODES = 64
 DISK_NAME ?= $(DEFAULT_DISK_NAME)
 NUM_INODES ?= $(DEFAULT_NUM_INODES)
 
-# Règles
-all: $(DIRS) $(TARGET)
+# Règle par défaut
+all: $(MAIN_TARGET)
 
+# Dossiers bin/
 $(DIRS):
 	mkdir -p $@
 
-# Lier les objets
-$(TARGET): $(OBJ)
-	$(CC) $(CFLAGS) $(OBJ) -o $@ $(LDFLAGS)
-
-# Compiler chaque .c en .o dans bin/ avec les bons chemins
+# Compilation objets communs
 $(BINDIR)/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -I$(INCDIR) -Ifs -c $< -o $@
 
-# Exécuter avec disque et nombre d'inodes
-run: $(TARGET)
-	./$(TARGET) $(DISK_NAME) $(NUM_INODES)
+# Cibles exécutables
+$(MAIN_TARGET): $(DIRS) $(COMMON_OBJ) $(MAIN_OBJ)
+	$(CC) $(CFLAGS) $(COMMON_OBJ) $(MAIN_OBJ) -o $@ $(LDFLAGS)
+
+$(TEST_TARGET): $(DIRS) $(COMMON_OBJ) $(TEST_OBJ)
+	$(CC) $(CFLAGS) $(COMMON_OBJ) $(TEST_OBJ) -o $@ $(LDFLAGS)
+
+# Cibles spécifiques
+run: $(MAIN_TARGET)
+	./$(MAIN_TARGET) $(DISK_NAME) $(NUM_INODES)
+
+test: $(TEST_TARGET)
+	./$(TEST_TARGET) $(DISK_NAME) $(NUM_INODES)
 
 # Nettoyage
 clean:
 	rm -rf $(BINDIR)
 
-.PHONY: all clean run
+.PHONY: all clean run test
