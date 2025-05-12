@@ -4,9 +4,8 @@
 int fs_core_delete(DISK *disk, int inode_num, int total_inodes)
 {
     uint8_t block_buffer[BLOCK_SIZE];
-    uint32_t inodes_per_block = BLOCK_SIZE / sizeof(inode_t);
-    uint32_t inode_block = 1 + (inode_num / inodes_per_block);
-    uint32_t inode_offset = (inode_num % inodes_per_block) * sizeof(inode_t);
+    uint32_t inode_block = get_inode_block(inode_num);
+    uint32_t inode_offset = get_inode_offset(inode_num);
 
     uint32_t total_blocks = fs_get_num_blocks();
     uint32_t block_bitmap_size = (total_blocks + 7) / 8;

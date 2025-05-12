@@ -12,9 +12,8 @@ int fs_core_write(DISK *disk, int inode_num, uint8_t *data, int len, int offset,
         return ERR_INODE_NOT_FOUND;
     }
 
-    uint32_t inodes_per_block = BLOCK_SIZE / sizeof(inode_t);
-    uint32_t inode_block = 1 + (inode_num / inodes_per_block);
-    uint32_t inode_offset = inode_num % inodes_per_block;
+    uint32_t inode_block = get_inode_block(inode_num);
+    uint32_t inode_offset = get_inode_offset(inode_num);
 
     uint8_t block_buffer[BLOCK_SIZE];
     int res = vdisk_read(disk, inode_block, block_buffer);
@@ -23,7 +22,7 @@ int fs_core_write(DISK *disk, int inode_num, uint8_t *data, int len, int offset,
         return res;
     }
 
-    inode_t *inode = (inode_t *)(block_buffer + (inode_offset * sizeof(inode_t)));
+    inode_t *inode = (inode_t *)(block_buffer + inode_offset);
 
     uint32_t end_pos = offset + len;
     uint32_t original_size = inode->size;

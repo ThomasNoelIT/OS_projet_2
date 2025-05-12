@@ -11,7 +11,7 @@ static superblock_t superblock;
 static uint32_t total_inodes = 0;
 
 /* Allocation bitmap */
-uint8_t *block_bitmap = NULL; 
+uint8_t *block_bitmap = NULL;
 uint8_t *inode_bitmap = NULL;
 
 static bool disk_mounted = false;
@@ -36,16 +36,26 @@ bool fs_is_mounted()
   return disk_mounted;
 }
 
+uint32_t get_inode_block(int inode_num)
+{
+  return 1 + (inode_num / INODES_PER_BLOCK);
+}
+
+uint32_t get_inode_offset(int inode_num)
+{
+  return (inode_num % INODES_PER_BLOCK) * sizeof(inode_t);
+}
+
 /**
  * core_format - Format a disk with the SSFS filesystem
  * @disk_name: Name of the disk image file to format
  * @inodes: Number of inodes to allocate (minimum 1)
- * 
+ *
  * Creates a nex SSFS filesystem on the specified disk. This involves:
  * 1. Writting the superblock with the appropriate magic number
  * 2. Allocating and initializing the inode blocks
  * 3. Setting up the initial filesystem structure
- * 
+ *
  * Return: 0 on success, negative error code on failure
  */
 int core_format(const char *disk_name, int inodes)
@@ -61,8 +71,7 @@ int core_format(const char *disk_name, int inodes)
     return res;
   }
   uint32_t total_blocks = disk.size_in_sectors;
-  uint32_t inodes_per_block = BLOCK_SIZE / sizeof(inode_t);
-  uint32_t inode_blocks = (inodes + inodes_per_block - 1) / inodes_per_block;
+  uint32_t inode_blocks = (inodes + INODES_PER_BLOCK - 1) / INODES_PER_BLOCK;
 
   /* Check the disk is large enought to hold the filesystem structure */
   if (total_blocks < 1 + inode_blocks + 1) /* 1 superblock + inode blocks + at least 1 data block */
@@ -111,12 +120,12 @@ int core_format(const char *disk_name, int inodes)
 /**
  * core_mount - Mount an SSFS filesystem
  * @disk: Pointer to the opened disk to mount
- * 
+ *
  * Mounts an existing SSFS filesystem by:
  * 1. Reading and validating the superblock (magic number)
  * 2. Setting up the block and inode bitmaps
  * 3. Scanning existing inodes and blocks to populate bitmaps
- * 
+ *
  * Return 0 on succes, negative error code on failure
  */
 int core_mount(DISK *disk)
@@ -126,7 +135,7 @@ int core_mount(DISK *disk)
     return ERR_DISK_ALREADY_MOUNTED;
   }
   uint8_t block_buffer[BLOCK_SIZE];
-  
+
   /* Read superblock */
   int res = vdisk_read(disk, 0, block_buffer);
   if (res != 0)
@@ -140,7 +149,7 @@ int core_mount(DISK *disk)
   {
     return ERR_DISK_FORMAT_ERROR;
   }
-  
+
   if (superblock.num_blocks > disk->size_in_sectors)
   {
     return ERR_DISK_FORMAT_ERROR;
@@ -151,10 +160,9 @@ int core_mount(DISK *disk)
     return ERR_DISK_FORMAT_ERROR;
   }
 
-  uint32_t inodes_per_block = BLOCK_SIZE / sizeof(inode_t);
-  total_inodes = superblock.num_inode_blocks * inodes_per_block;
-  
-  /* Initialize the block bitmap */ 
+  total_inodes = superblock.num_inode_blocks * INODES_PER_BLOCK;
+
+  /* Initialize the block bitmap */
   uint32_t total_blocks = superblock.num_blocks;
   uint32_t bitmap_size = (total_blocks + 7) / 8; /* +7 to round up to nearest byte */
 
@@ -164,7 +172,7 @@ int core_mount(DISK *disk)
     return ERR_MEMORY_ALLOCATION;
   }
 
-  /* Initialize the inode bitmap */ 
+  /* Initialize the inode bitmap */
   uint32_t inode_bitmap_size = (total_inodes + 7) / 8;
   inode_bitmap = calloc(inode_bitmap_size, 1);
   if (inode_bitmap == NULL)
@@ -202,9 +210,9 @@ int core_mount(DISK *disk)
     }
 
     inode_t *inodes = (inode_t *)block_buffer;
-    for (uint32_t j = 0; j < inodes_per_block; j++)
+    for (uint32_t j = 0; j < INODES_PER_BLOCK; j++)
     {
-      uint32_t inode_num = i * inodes_per_block + j;
+      uint32_t inode_num = i * INODES_PER_BLOCK + j;
       if (inode_num >= total_inodes || inodes[j].valid == 0)
       {
         continue;
@@ -279,11 +287,11 @@ int core_mount(DISK *disk)
 /**
  * core_unmount - Unmount an SSFS filesystem
  * @disk: Pointer to the mounted disk to unmount
- * 
- * Unmounts an existing filesystem by: 
+ *
+ * Unmounts an existing filesystem by:
  * 1. Liberate the bitmaps
  * 2. CHange the flag to indicate no disk is currently mounted
- * 
+ *
  * Return 0 on success, negative error code on failure
  */
 int core_unmount()
@@ -305,14 +313,14 @@ int core_unmount()
 /**
  * core_create - Creates a file on the filesystem
  * @disk: Pointer to the mounted disk
- * 
- * Creates a file by: 
+ *
+ * Creates a file by:
  * 1. Validate the disk is mounted
  * 2. Get the first inode available
  * 3. Initialize the target inode
  * 4. Write the inode on disk
  * 5. Mark the target inode as used
- * 
+ *
  * Return 0 on succes, negative error code on failure
  */
 int core_create(DISK *disk)
@@ -327,9 +335,8 @@ int core_create(DISK *disk)
     return fa_inode;
   }
   uint8_t block_buffer[BLOCK_SIZE];
-  uint32_t inodes_per_block = BLOCK_SIZE / sizeof(inode_t);
-  uint32_t inode_block = 1 + (fa_inode / inodes_per_block);
-  uint32_t inode_offset = (fa_inode % inodes_per_block) * sizeof(inode_t);
+  uint32_t inode_block = get_inode_block(fa_inode);
+  uint32_t inode_offset = get_inode_offset(fa_inode);
 
   inode_t inode;
   int res = vdisk_read(disk, inode_block, block_buffer);
@@ -355,7 +362,7 @@ int core_create(DISK *disk)
 
   set_bitmap(inode_bitmap, fa_inode);
   memcpy(block_buffer + inode_offset, &inode, sizeof(inode_t));
-  
+
   res = vdisk_write(disk, inode_block, block_buffer);
   if (res != 0)
   {
@@ -371,10 +378,10 @@ int core_create(DISK *disk)
  * core_delete - Deletes a file from the filesystem
  * @disk: Pointer to the mounted disk
  * @inode_num: Number of the inode to delete
- * 
+ *
  * Delegates to fs_core_delete for the actual implementation.
  * See fs_core_delete.c for detailed documentation
- * 
+ *
  * Return 0 on success, negative error code on failure
  */
 int core_delete(DISK *disk, int inode_num)
@@ -386,23 +393,22 @@ int core_delete(DISK *disk, int inode_num)
  * core_stat - Get the file size
  * @disk: Pointer to the mounted disk
  * @inode_num: Number of the inode to get the size of
- * 
+ *
  * Return the file size on succes, negative error code on failure
  */
 int core_stat(DISK *disk, int inode_num)
 {
   uint8_t block_buffer[BLOCK_SIZE];
-  uint32_t inodes_per_block = BLOCK_SIZE / sizeof(inode_t);
-  uint32_t inode_block = 1 + (inode_num / inodes_per_block);
-  uint32_t inode_offset = (inode_num % inodes_per_block) * sizeof(inode_t);
+  uint32_t inode_block = get_inode_block(inode_num);
+  uint32_t inode_offset = get_inode_offset(inode_num);
 
-  inode_t inode;
   int res = vdisk_read(disk, inode_block, block_buffer);
   if (res != 0)
   {
     return res;
   }
-
+  
+  inode_t inode;
   memcpy(&inode, block_buffer + inode_offset, sizeof(inode_t));
 
   if (inode.valid == 1)
@@ -447,4 +453,3 @@ int core_write(DISK *disk, int inode_num, uint8_t *data, int len, int offset)
 {
   return fs_core_write(disk, inode_num, data, len, offset, total_inodes);
 }
-
