@@ -1,6 +1,29 @@
+/**
+ * fs_core_delete.c - Implementation of file deletion for SSFS
+ * 
+ * This file contains the implementation of the file deletion
+ * functionnality for the SSFS filesystem
+ */
 
 #include "../include/fs_core_delete.h"
 
+/**
+ * fs_core_delete - Delete a file from the filesystem
+ * @disk: Pointer to the mounted disk
+ * @inode_num: Number of the inode to delete
+ * @total_inodes: Total number of inodes in the filesystem
+ * 
+ * Deletes a file by: 
+ * 1. Marking the inode as invalid (not in use)
+ * 2. Freeing all blocks associated with the file (direct, indirect1, indirect2)
+ * 3. Updating both inode and block bitmaps
+ * 
+ * The function use local copies of the bitmpas to work during the deletion process.
+ * These are only committed back to the global bitmaps if
+ * the entire operation succeeds.
+ * 
+ * Return 0 on succes, negative error code on failure
+ */
 int fs_core_delete(DISK *disk, int inode_num, int total_inodes)
 {
     uint8_t block_buffer[BLOCK_SIZE];
@@ -35,6 +58,7 @@ int fs_core_delete(DISK *disk, int inode_num, int total_inodes)
     {
         return res;
     }
+
     inode_t inode;
     memcpy(&inode, block_buffer + inode_offset, sizeof(inode_t));
     if (inode.valid != 1)
@@ -49,6 +73,7 @@ int fs_core_delete(DISK *disk, int inode_num, int total_inodes)
             clear_bitmap(local_block_bitmap, inode.direct[i]);
         }
     }
+
     uint8_t indirect_buffer[BLOCK_SIZE];
     if (inode.indirect1 != 0)
     {
@@ -65,6 +90,7 @@ int fs_core_delete(DISK *disk, int inode_num, int total_inodes)
             }
         }
     }
+
     if (inode.indirect2 != 0)
     {
         clear_bitmap(local_block_bitmap, inode.indirect2);
@@ -77,6 +103,7 @@ int fs_core_delete(DISK *disk, int inode_num, int total_inodes)
             if (indirect_ptrs[i] != 0)
             {
                 clear_bitmap(local_block_bitmap, indirect_ptrs[i]);
+                
                 res = vdisk_read(disk, indirect_ptrs[i], indirect_buffer);
                 if (res == 0)
                 {
@@ -89,15 +116,19 @@ int fs_core_delete(DISK *disk, int inode_num, int total_inodes)
             }
         }
     }
+    
     inode.valid = 0;
     inode.size = 0;
+    
     clear_bitmap(local_inode_bitmap, inode_num);
     memcpy(block_buffer + inode_offset, &inode, sizeof(inode_t));
+    
     res = vdisk_write(disk, inode_block, block_buffer);
     if (res != 0)
     {
         return res;
     }
+    
     memcpy(block_bitmap, local_block_bitmap, block_bitmap_size);
     memcpy(inode_bitmap, local_inode_bitmap, inode_bitmap_size);
     free(local_block_bitmap);

@@ -87,7 +87,7 @@ int core_format(const char *disk_name, int inodes)
   sb.num_inode_blocks = inode_blocks;
   sb.block_size = BLOCK_SIZE;
 
-  /* Write the superblock to disk at block 0*/
+  
   clear_block(block_buffer);
   memcpy(block_buffer, &sb, sizeof(superblock_t));
 
@@ -98,7 +98,6 @@ int core_format(const char *disk_name, int inodes)
     return res;
   }
 
-  /* Initialize inode block (all filed with 0) */
   clear_block(block_buffer);
   for (uint32_t i = 0; i < inode_blocks; i++)
   {
@@ -110,7 +109,6 @@ int core_format(const char *disk_name, int inodes)
     }
   }
 
-  /* Flush changes to disk and close */
   vdisk_sync(&disk);
   vdisk_off(&disk);
 
@@ -136,7 +134,6 @@ int core_mount(DISK *disk)
   }
   uint8_t block_buffer[BLOCK_SIZE];
 
-  /* Read superblock */
   int res = vdisk_read(disk, 0, block_buffer);
   if (res != 0)
   {
@@ -407,7 +404,7 @@ int core_stat(DISK *disk, int inode_num)
   {
     return res;
   }
-  
+
   inode_t inode;
   memcpy(&inode, block_buffer + inode_offset, sizeof(inode_t));
 

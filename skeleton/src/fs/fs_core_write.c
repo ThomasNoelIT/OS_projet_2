@@ -1,5 +1,42 @@
+/**
+ * fs_core_write.c - File writing implementation for SSFS
+ * 
+ * This file contains the implementation of the file writing functionnality
+ * for the SSFS
+ */
+
 #include "../include/fs_core_write.h"
 
+/**
+ * fs_core_write - Writes data to a file
+ * @disk: Pointer to the mounted disk
+ * @inode_num: Number of the inode to write to
+ * @data: Buffer containing the data to write
+ * @len: Number of bytes to write
+ * @offset: Offset in the file to start writing at
+ * @total_inodes: Total number of inodes in the filesystem
+ * 
+ * Writes data to a file by: 
+ * 1. Verifying the inode existe and is valid
+ * 2. Calculating which blocks need to be written base on offset and length
+ * 3. Allocating new blocks as needed (direct, indirect1, indirect2)
+ * 4. Writing data to the blocks and updating pointers
+ * 5. Updating the file size if the write extends beyond the current size
+ * 
+ * The function supports writing through all three levels of indirection:
+ * - Direct blocks (first 4 blocks)
+ * - Singly indirect blocks (next 256 blocks)
+ * - Doubly indirect blocks (next 65536 blocks)
+ * 
+ * If there isn't enough space on the disk to allocate all needed blocks,
+ * the function will write as much as possible and return the number of bytes
+ * actually written. 
+ * 
+ * The maximum file size is limited by the three levels of indirection.
+ * If a write would exceed this maximum, it is truncated.
+ * 
+ * Return: Number of bytes written on success, negative error code on failure.
+ */
 int fs_core_write(DISK *disk, int inode_num, uint8_t *data, int len, int offset, int total_inodes)
 {
     if (inode_num < 0 || inode_num >= total_inodes)

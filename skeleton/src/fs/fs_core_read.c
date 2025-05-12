@@ -1,5 +1,37 @@
+/**
+ * fs_core_read.c - File reading implementation for SSFS
+ * 
+ * The file contains the implementation of file reading
+ * functionality for the SSFS
+ */
+
 #include "../include/fs_core_read.h"
 
+/**
+ * fs_core_read - Read data from a file
+ * @disk: Pointer to the mounted disk
+ * @inode_num: Number of the inode to read from
+ * @data: Buffer to store the read data
+ * @len: Number of bytes to read
+ * @offset: Offset in the file to start reading from
+ * @total_inodes: Total number of inodes in the filesystem
+ * 
+ * Reads data from a file by: 
+ * 1. Verifying the inode exists and is valid
+ * 2. Calculating which block need to be read based on offset and lenght
+ * 3. Following direct and indirect pointers to locate the blocks
+ * 4. Copying data from the blocks to the provided buffer
+ * 
+ * The function supports reading throught all three levels of indirection: 
+ * - Direct blocks (first 4 blocks)
+ * - SIngly indirect blocks (next 256 blocks)
+ * - Doubly indirect blocks (next 65536 blocks)
+ * 
+ * If the requested read goes beyonf the file size, only the available data
+ * is read. If the offset is beyong the file size, 0 bytes are read.
+ * 
+ * Return: Number of bytes read on success, negative error code on failure
+ */
 int fs_core_read(DISK *disk, int inode_num, uint8_t *data, int len, int offset, int total_inodes)
 
 {

@@ -1,13 +1,13 @@
 
 #include "../include/fs_utils.h"
 
-// Remplit un bloc de données avec des zéros
+/* Fills a data block with zeros */
 void clear_block(uint8_t *block)
 {
     memset(block, 0, BLOCK_SIZE);
 }
 
-// Vérifie si un bloc est entièrement vide (rempli de zéros)
+/* Checks if a block is completely empty (filled with zeros) */ 
 int is_block_empty(uint8_t *block)
 {
     for (int i = 0; i < BLOCK_SIZE; i++)
@@ -18,29 +18,25 @@ int is_block_empty(uint8_t *block)
     return 1;
 }
 
-// Marque un bit dans le bitmap comme alloué (1)
+/* Marks a bit in the bitmap as allocated (1) */
 void set_bitmap(uint8_t *bitmap, int index)
 {
-    // bitmap[index / 8] |= (1 << (index % 8));
-    int byte_index = index / 8;
-    int bit_index = index % 8;
-
-    bitmap[byte_index] |= (1 << bit_index);
+    bitmap[index / 8] |= (1 << (index % 8));
 }
 
-// Marque un bit dans le bitmap comme libre (0)
+/* Marks a bit in the bitmap as free (0) */
 void clear_bitmap(uint8_t *bitmap, int index)
 {
     bitmap[index / 8] &= ~(1 << (index % 8));
 }
 
-// Vérifie si un bloc est occupé (1) ou libre (0)
+/* Checks whether a block is occupied (1) or free (0) */
 int get_bitmap(uint8_t *bitmap, int index)
 {
     return (bitmap[index / 8] >> (index % 8)) & 1;
 }
 
-// Trouve le premier bloc libre dans le bitmap
+/* Find the first free block in the bitmap */
 int find_free_bitmap(uint8_t *bitmap, int total_blocks)
 {
     if (bitmap == NULL || total_blocks <= 0)
