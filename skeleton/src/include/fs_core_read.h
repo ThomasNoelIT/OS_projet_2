@@ -10,6 +10,6 @@
 #include "fs_utils.h"
 #include "fs_core.h"
 
-int fs_core_read(DISK *disk, int inode_num, uint8_t *data, int len, int offset, int total_inodes, uint8_t *inode_bitmap);
+int fs_core_read(DISK *disk, int inode_num, uint8_t *data, int len, int offset, int total_inodes);
 
 #endif

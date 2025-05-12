@@ -1,7 +1,7 @@
 
 #include "../include/fs_core_delete.h"
 
-int fs_core_delete(DISK *disk, int inode_num, int total_inodes, uint8_t *inode_bitmap)
+int fs_core_delete(DISK *disk, int inode_num, int total_inodes)
 {
     uint8_t block_buffer[BLOCK_SIZE];
     uint32_t inodes_per_block = BLOCK_SIZE / sizeof(inode_t);

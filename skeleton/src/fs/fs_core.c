@@ -10,7 +10,7 @@
 static superblock_t superblock;
 static uint32_t total_inodes = 0;
 
-/* Allocation bitmpa */
+/* Allocation bitmap */
 uint8_t *block_bitmap = NULL; 
 uint8_t *inode_bitmap = NULL;
 
@@ -379,7 +379,7 @@ int core_create(DISK *disk)
  */
 int core_delete(DISK *disk, int inode_num)
 {
-  return fs_core_delete(disk, inode_num, total_inodes, inode_bitmap);
+  return fs_core_delete(disk, inode_num, total_inodes);
 }
 
 /**
@@ -427,7 +427,7 @@ int core_stat(DISK *disk, int inode_num)
  */
 int core_read(DISK *disk, int inode_num, uint8_t *data, int len, int offset)
 {
-  return fs_core_read(disk, inode_num, data, len, offset, total_inodes, inode_bitmap);
+  return fs_core_read(disk, inode_num, data, len, offset, total_inodes);
 }
 
 /**
@@ -445,6 +445,6 @@ int core_read(DISK *disk, int inode_num, uint8_t *data, int len, int offset)
  */
 int core_write(DISK *disk, int inode_num, uint8_t *data, int len, int offset)
 {
-  return fs_core_write(disk, inode_num, data, len, offset, total_inodes, inode_bitmap);
+  return fs_core_write(disk, inode_num, data, len, offset, total_inodes);
 }
 

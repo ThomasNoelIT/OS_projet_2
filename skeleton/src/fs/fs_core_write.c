@@ -1,6 +1,6 @@
 #include "../include/fs_core_write.h"
 
-int fs_core_write(DISK *disk, int inode_num, uint8_t *data, int len, int offset, int total_inodes, uint8_t *inode_bitmap)
+int fs_core_write(DISK *disk, int inode_num, uint8_t *data, int len, int offset, int total_inodes)
 {
     if (inode_num < 0 || inode_num >= total_inodes)
     {
