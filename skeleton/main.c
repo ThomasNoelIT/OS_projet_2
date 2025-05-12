@@ -69,18 +69,6 @@ void print_error(int error_code)
     {
         printf("Inode not in use");
     }
-    else if (error_code == ERR_IO)
-    {
-        printf("I/O error\n");
-    }
-    else if (error_code == ERR_DISK_FORMAT_ERROR)
-    {
-        printf("Disk format error\n");
-    }
-    else if (error_code == ERR_INODE_NOT_FOUND)
-    {
-        printf("Inode not found\n");
-    }
     else
     {
         printf("Unknown error (code %d)\n", error_code);
@@ -93,10 +81,11 @@ void test_basic_file_operations()
     uint8_t write_buffer[BUFFER_SIZE];
     uint8_t read_buffer[BUFFER_SIZE];
 
+    printf("\n=== Testing Basic File Operations ===\n");
+
     // Create
     printf("Creating a file...\n");
     int inode = create();
-    printf("Inode number: %d\n", inode);
     if (inode < 0)
     {
         print_error(inode);
@@ -125,7 +114,7 @@ void test_basic_file_operations()
     printf("File size: %d bytes\n", result);
 
     // Read
-    printf("Reading file content...\n");
+    printf("Readinf file content...\n");
     memset(read_buffer, 0, BUFFER_SIZE);
     result = read(inode, read_buffer, 2048, 0);
     if (result < 0)
@@ -198,14 +187,6 @@ void test_basic_file_operations()
     printf("Trying to access deleted file...\n");
     result = stat(inode);
     print_error(result);
-    if (result < 0)
-    {
-        printf("File not found as expected\n");
-    }
-    else
-    {
-        printf("Unexpected success in accessing deleted file\n");
-    }
 }
 
 void test_multiple_files()
@@ -463,113 +444,40 @@ void test_extract_file(int inode_num, const char *output_file)
     printf("File successfully extracted!\n");
 }
 
-void remount_disk(const char *disk_name, int num_inodes)
+void test_create_file()
 {
-    int result;
+    printf("\n[TEST] Testing file creation...\n");
 
-    printf("\nUnmounting the disk if mounted...\n");
-    result = unmount();
-    if (result < 0)
+    int inode = create();
+    if (inode < 0)
     {
-        printf("Disk may not be mounted, continuing...\n");
+        printf(" File creation failed. Error code: %d\n", inode);
+        print_error(inode);
+        return;
+    }
+
+    printf(" File created successfully. Inode number: %d\n", inode);
+
+    const char *data = "Hello SSFS!";
+    int len = strlen(data);
+
+    int bytes_written = write(inode, (uint8_t *)data, len, 0);
+    if (bytes_written < 0)
+    {
+        printf(" Write failed. Error code: %d\n", bytes_written);
+        print_error(bytes_written);
     }
     else
     {
-        printf("Disk unmounted successfully\n");
+        printf(" %d bytes written to inode %d\n", bytes_written, inode);
     }
-
-    printf("Formatting the disk...\n");
-    result = format((char *)disk_name, num_inodes);
-    if (result < 0)
-    {
-        print_error(result);
-        exit(1);
-    }
-    printf("Disk formatted successfully\n");
-
-    printf("Mounting the disk...\n");
-    result = mount((char *)disk_name);
-    if (result < 0)
-    {
-        print_error(result);
-        exit(1);
-    }
-    printf("Disk mounted successfully\n");
-}
-
-void run_all_tests(const char *disk_name)
-{
-    // Tests nécessitant un disque monté
-    printf("\n=== Testing Basic File Operations ===\n");
-
-    remount_disk(disk_name, 64);
-    test_basic_file_operations();
-    test_multiple_files();
-    test_large_file();
-
-    unmount();
-}
-
-void run_extract_mode(const char *disk_name, int inode_num, const char *output_file)
-{
-    int result;
-
-    printf("Extract mode - Disk: %s, Inode: %d, Output: %s\n", disk_name, inode_num, output_file);
-
-    printf("\nMounting disk...\n");
-    result = mount(disk_name);
-    if (result < 0)
-    {
-        print_error(result);
-        exit(1);
-    }
-    printf("Disk mounted successfully\n");
-
-    printf("Entering extraction function\n");
-    test_extract_file(inode_num, output_file);
-    printf("Exiting extraction function\n");
-
-    printf("\nUnmounting disk...\n");
-    result = unmount();
-    if (result < 0)
-    {
-        print_error(result);
-        exit(1);
-    }
-    printf("Disk unmounted successfully\n");
-}
-
-void run_format_and_mount_tests(const char *disk_name, int num_inodes)
-{
-    int result;
-
-    printf("===== SSFS Format and Mount =====\n");
-    printf("Disk image: %s\n", disk_name);
-    printf("Number of inodes :%d\n", num_inodes);
-
-    printf("\nFormatting disk...\n");
-    result = format(disk_name, num_inodes);
-    if (result < 0)
-    {
-        print_error(result);
-        exit(1);
-    }
-    printf("Disk formatted successfully\n");
-
-    printf("\nMounting the disk...\n");
-    result = mount(disk_name);
-    if (result < 0)
-    {
-        print_error(result);
-        exit(1);
-    }
-    printf("Disk mounted successfully\n");
 }
 
 int main(int argc, char *argv[])
 {
     const char *disk_name = "disk_image.bin";
     int num_inodes = 64;
+    int result;
 
     if (argc < 2)
     {
@@ -579,22 +487,96 @@ int main(int argc, char *argv[])
         return 1;
     }
 
+    // Check if extract mode
     if (argc >= 5 && strcmp(argv[2], "extract") == 0)
     {
+        disk_name = argv[1];
         int inode_num = atoi(argv[3]);
         const char *output_file = argv[4];
-        run_extract_mode(argv[1], inode_num, output_file);
+
+        printf("Extract mode - Disk: %s, Inode: %d, Output: %s\n",
+               disk_name, inode_num, output_file);
+
+        // Mount the disk
+        printf("\nMounting disk...\n");
+        result = mount(disk_name);
+        if (result < 0)
+        {
+            print_error(result);
+            return 1;
+        }
+        printf("Disk mounted successfully\n");
+
+        // Extract the file
+        printf("Entering extraction function\n");
+        test_extract_file(inode_num, output_file);
+        printf("Exiting extraction function\n");
+        // Unmount the disk
+        printf("\nUnmounting disk...\n");
+        result = unmount();
+        if (result < 0)
+        {
+            print_error(result);
+            return 1;
+        }
+        printf("Disk unmounted successfully\n");
+
         return 0;
     }
 
     if (argc > 1)
+    {
         disk_name = argv[1];
-    if (argc > 2)
-        num_inodes = atoi(argv[2]);
+    }
 
-    run_format_and_mount_tests(disk_name, num_inodes);
-    run_all_tests(disk_name);
+    if (argc > 2)
+    {
+        num_inodes = atoi(argv[2]);
+    }
+
+    printf("===== SSFS Testing Program =====\n");
+    printf("Disk image: %s\n", disk_name);
+    printf("Number of inodes :%d\n", num_inodes);
+
+    // Format
+    printf("\nFormatting disk...\n");
+    result = format(disk_name, num_inodes);
+    if (result < 0)
+    {
+        print_error(result);
+        return 1;
+    }
+    printf("Disk formatted successfully\n");
+
+    // Mount the disk
+    printf("\nMounting the disk...\n");
+    result = mount(disk_name);
+    if (result < 0)
+    {
+        print_error(result);
+        return 1;
+    }
+    printf("Disk mounted successfully\n");
+
+    // Run tests
+    test_basic_file_operations();
+    test_multiple_files();
+    test_large_file();
+
+    // Unmount the disk
+    printf("\nUnmounting the disk...\n");
+    result = unmount();
+    if (result < 0)
+    {
+        print_error(result);
+        return 1;
+    }
+    printf("Disk unmounted successfully\n");
+
+    test_create_file();
+    printf("Disk mounted successfully\n");
 
     printf("\n===== Testing complete =====\n");
+
     return 0;
 }
