@@ -7,9 +7,16 @@ static uint32_t total_inodes = 0;
 uint8_t *block_bitmap = NULL;        // bitmap for block allocation
 static uint8_t *inode_bitmap = NULL; // bitmap for inode allocation
 
+static bool disk_mounted = false;
+
 uint32_t fs_get_num_blocks()
 {
   return superblock.num_blocks;
+}
+
+bool fs_is_mounted()
+{
+  return disk_mounted;
 }
 
 int core_format(const char *disk_name, int inodes)
@@ -72,6 +79,10 @@ int core_format(const char *disk_name, int inodes)
 
 int core_mount(DISK *disk)
 {
+  if (disk_mounted)
+  {
+    return ERR_DISK_ALREADY_MOUNTED;
+  }
   uint8_t block_buffer[BLOCK_SIZE];
   // Read superblock
   int res = vdisk_read(disk, 0, block_buffer);
@@ -272,7 +283,7 @@ int core_mount(DISK *disk)
       }
     }
   }
-
+  disk_mounted = true;
   return 0;
 }
 
@@ -288,12 +299,40 @@ int core_unmount()
     free(inode_bitmap);
     inode_bitmap = NULL;
   }
+  disk_mounted = false;
   return 0;
 }
 
 int core_create(DISK *disk)
 {
+  if (!disk_mounted)
+  {
+    // printf("Disk not mounted, mounting...\n");
+    // core_mount(disk);
+    // if (!disk_mounted)
+    // {
+    return ERR_NO_DISK_MOUNTED;
+    // }
+  }
   int fa_inode = find_free_bitmap(inode_bitmap, total_inodes);
+  // printf("Free inode: %d\n", fa_inode);
+  // printf("Inode bitmap:\n");
+  // for (int i = 0; i < total_inodes / 8; i++)
+  // {
+  //   printf("%02x ", inode_bitmap[i]);
+  //   if ((i + 1) % 16 == 0)
+  //     printf("\n");
+  // }
+  // printf("\n");
+  // printf("Block bitmap:\n");
+  // for (int i = 0; i < superblock.num_blocks / 8; i++)
+  // {
+  //   printf("%02x ", block_bitmap[i]);
+  //   if ((i + 1) % 16 == 0)
+  //     printf("\n");
+  // }
+  // printf("\n");
+  // printf("Free inode: %d\n", fa_inode);
   if (fa_inode < 0)
   {
     return fa_inode;
@@ -305,6 +344,7 @@ int core_create(DISK *disk)
 
   inode_t inode;
   int res = vdisk_read(disk, inode_block, block_buffer);
+  // printf("Read inode block %d\n", inode_block);
   if (res != 0)
   {
     return res;
@@ -328,12 +368,14 @@ int core_create(DISK *disk)
   set_bitmap(inode_bitmap, fa_inode);
   memcpy(block_buffer + inode_offset, &inode, sizeof(inode_t));
   res = vdisk_write(disk, inode_block, block_buffer);
+  // printf("Inode %d created\n", fa_inode);
   if (res != 0)
   {
     clear_bitmap(inode_bitmap, fa_inode);
     return res;
   }
   vdisk_sync(disk);
+
   return fa_inode;
 }
 
@@ -358,15 +400,15 @@ int core_stat(DISK *disk, int inode_num)
 
   memcpy(&inode, block_buffer + inode_offset, sizeof(inode_t));
   // Debug
-  printf("Inode number: %d\n", inode_num);
-  printf("valid: %u\n", inode.valid);
-  printf("size: %u\n", inode.size);
-  printf("direct[0]: %u\n", inode.direct[0]);
-  printf("direct[1]: %u\n", inode.direct[1]);
-  printf("direct[2]: %u\n", inode.direct[2]);
-  printf("direct[3]: %u\n", inode.direct[3]);
-  printf("indirect1: %u\n", inode.indirect1);
-  printf("indirect2: %u\n", inode.indirect2);
+  // printf("Inode number: %d\n", inode_num);
+  // printf("valid: %u\n", inode.valid);
+  // printf("size: %u\n", inode.size);
+  // printf("direct[0]: %u\n", inode.direct[0]);
+  // printf("direct[1]: %u\n", inode.direct[1]);
+  // printf("direct[2]: %u\n", inode.direct[2]);
+  // printf("direct[3]: %u\n", inode.direct[3]);
+  // printf("indirect1: %u\n", inode.indirect1);
+  // printf("indirect2: %u\n", inode.indirect2);
 
   if (inode.valid == 1)
   {

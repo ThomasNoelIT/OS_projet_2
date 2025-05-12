@@ -61,6 +61,7 @@ int create()
 {
     if (!is_disk_mounted)
         return ERR_NO_DISK_MOUNTED;
+    // printf("Creating a file...\n");
     return core_create(&mounted_disk);
 }
 

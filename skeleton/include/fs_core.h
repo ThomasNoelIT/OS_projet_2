@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <stdbool.h>
 #include "vdisk.h"
 #include "fs_core_read.h"
 #include "fs_core_write.h"
@@ -31,10 +33,11 @@ static const uint16_t MAGIC_NUMBER[8] = {
     0x55f0, 0x494c, 0x4745, 0x4945, 0x464e, 0x304f, 0x3439, 0x0f30
     // 0xf055, 0x4c49, 0x4547, 0x4549, 0x4e46, 0x4f30, 0x3934, 0x300f
 };
+extern uint8_t *block_bitmap;
 
 uint32_t fs_get_num_blocks();
 
-extern uint8_t *block_bitmap;
+bool fs_is_mounted(void);
 
 void fs_core_init(void);
 

@@ -93,11 +93,10 @@ void test_basic_file_operations()
     uint8_t write_buffer[BUFFER_SIZE];
     uint8_t read_buffer[BUFFER_SIZE];
 
-    printf("\n=== Testing Basic File Operations ===\n");
-
     // Create
     printf("Creating a file...\n");
     int inode = create();
+    printf("Inode number: %d\n", inode);
     if (inode < 0)
     {
         print_error(inode);
@@ -126,7 +125,7 @@ void test_basic_file_operations()
     printf("File size: %d bytes\n", result);
 
     // Read
-    printf("Readinf file content...\n");
+    printf("Reading file content...\n");
     memset(read_buffer, 0, BUFFER_SIZE);
     result = read(inode, read_buffer, 2048, 0);
     if (result < 0)
@@ -199,6 +198,14 @@ void test_basic_file_operations()
     printf("Trying to access deleted file...\n");
     result = stat(inode);
     print_error(result);
+    if (result < 0)
+    {
+        printf("File not found as expected\n");
+    }
+    else
+    {
+        printf("Unexpected success in accessing deleted file\n");
+    }
 }
 
 void test_multiple_files()
@@ -468,7 +475,7 @@ void test_create_file()
         return;
     }
 
-    printf(" File created successfully. Inode number: %d\n", inode);
+    printf("File created successfully. Inode number: %d\n", inode);
 
     const char *data = "Hello SSFS!";
     int len = strlen(data);
@@ -481,7 +488,7 @@ void test_create_file()
     }
     else
     {
-        printf(" %d bytes written to inode %d\n", bytes_written, inode);
+        printf("%d bytes written to inode %d\n", bytes_written, inode);
     }
 }
 
@@ -489,7 +496,8 @@ void test_delete_file()
 {
     printf("\n[Test] Suppression de fichier\n");
 
-    int inode = create("delete_me.txt");
+    int inode = create();
+    // printf("Inode créé : %d\n", inode);
     if (inode < 0)
     {
         print_error(inode);
@@ -558,7 +566,7 @@ void test_inode_limit(int num_inodes)
     {
         char name[32];
         sprintf(name, "file_%d.txt", i);
-        int inode = create(name);
+        int inode = create();
         if (i < num_inodes && inode >= 0)
         {
             printf("Fichier %s créé (inode %d)\n", name, inode);
@@ -572,46 +580,21 @@ void test_inode_limit(int num_inodes)
             printf("[ERREUR] Incohérence à l’inode %d\n", i);
         }
     }
-}
-
-void run_extract_mode(const char *disk_name, int inode_num, const char *output_file)
-{
-    int result;
-
-    printf("Extract mode - Disk: %s, Inode: %d, Output: %s\n", disk_name, inode_num, output_file);
-
-    printf("\nMounting disk...\n");
-    result = mount(disk_name);
-    if (result < 0)
-    {
-        print_error(result);
-        exit(1);
-    }
-    printf("Disk mounted successfully\n");
-
-    printf("Entering extraction function\n");
-    test_extract_file(inode_num, output_file);
-    printf("Exiting extraction function\n");
-
-    printf("\nUnmounting disk...\n");
-    result = unmount();
-    if (result < 0)
-    {
-        print_error(result);
-        exit(1);
-    }
-    printf("Disk unmounted successfully\n");
+    unmount();
 }
 
 void test_read_out_of_bounds()
 {
-    printf("\nTesting reading beyond the end of the file...\n");
+    // printf("\nTesting reading beyond the end of the file...\n");
     uint8_t data[128];
-    int inode_num = create(); // Créer un fichier vide
-    int result = read(inode_num, data, 128, 0);
-    if (result == 0)
+    // printf("Attempting to read beyond the end of the file...\n");
+    int inode_num = create();
+    // printf("Created inode %d\n", inode_num);
+    int result = read(inode_num, data, sizeof(data), 0);
+    // printf("result = %d\n", result);
+    if (result < 0)
     {
-        printf("Read beyond the file (empty file) returned 0, as expected.\n");
+        printf("Read beyond the file (empty file) returned negative number, as expected.\n");
     }
     else
     {
@@ -925,6 +908,40 @@ void test_corrupted_sectors(void)
     printf("WARNING: Sector corruption not supported. Skipping...\n");
 }
 
+void remount_disk(const char *disk_name, int num_inodes)
+{
+    int result;
+
+    printf("\nUnmounting the disk if mounted...\n");
+    result = unmount();
+    if (result < 0)
+    {
+        printf("Disk may not be mounted, continuing...\n");
+    }
+    else
+    {
+        printf("Disk unmounted successfully\n");
+    }
+
+    printf("Formatting the disk...\n");
+    result = format((char *)disk_name, num_inodes);
+    if (result < 0)
+    {
+        print_error(result);
+        exit(1);
+    }
+    printf("Disk formatted successfully\n");
+
+    printf("Mounting the disk...\n");
+    result = mount((char *)disk_name);
+    if (result < 0)
+    {
+        print_error(result);
+        exit(1);
+    }
+    printf("Disk mounted successfully\n");
+}
+
 void test_write_with_unmounted_disk(void)
 {
     printf("\n[test_write_with_unmounted_disk]\n");
@@ -946,11 +963,166 @@ void test_write_with_unmounted_disk(void)
     mount("vdisk");
 }
 
+void run_all_tests(const char *disk_name)
+{
+    // Tests nécessitant un disque monté
+    printf("\n=== Testing Basic File Operations ===\n");
+
+    test_basic_file_operations();
+    test_multiple_files();
+    test_large_file();
+
+    unmount();
+    remount_disk(disk_name, 64);
+
+    printf("\n--- Testing Deletion and Invalid Inodes ---\n");
+
+    test_delete_file();
+    unmount();
+    remount_disk(disk_name, 64);
+    test_read_invalid_inode();
+    unmount();
+    remount_disk(disk_name, 64);
+    test_inode_limit(64);
+    unmount();
+    remount_disk(disk_name, 64);
+
+    printf("\n=== Running Additional Tests ===\n");
+
+    printf("\n--- Testing Out-of-Bounds Access ---\n");
+
+    test_read_out_of_bounds();
+    unmount();
+    remount_disk(disk_name, 64);
+    test_write_out_of_bounds();
+    unmount();
+    remount_disk(disk_name, 64);
+    test_write_gap_in_file();
+    unmount();
+    remount_disk(disk_name, 64);
+    test_write_with_large_offset();
+    unmount();
+    remount_disk(disk_name, 64);
+    test_read_empty_file();
+    unmount();
+    remount_disk(disk_name, 64);
+
+    printf("\n--- Testing Inode Resilience ---\n");
+
+    test_write_delete_and_rewrite_inode();
+    unmount();
+    remount_disk(disk_name, 64);
+    test_create_delete_and_reuse_inode();
+    unmount();
+    remount_disk(disk_name, 64);
+    test_invalid_inode_operations();
+    unmount();
+    remount_disk(disk_name, 64);
+    test_inode_resilience();
+    unmount();
+    remount_disk(disk_name, 64);
+
+    printf("\n--- Testing Partial and Edge Writes ---\n");
+
+    test_partial_write();
+    unmount();
+    remount_disk(disk_name, 64);
+    test_zero_byte_write();
+    unmount();
+    remount_disk(disk_name, 64);
+    test_full_disk_write();
+    unmount();
+    remount_disk(disk_name, 64);
+
+    printf("\n--- Testing Concurrency ---\n");
+
+    test_concurrent_write();
+    test_read_while_writing();
+
+    printf("\n--- Testing System Error Handling ---\n");
+
+    test_memory_error();
+    unmount();
+    remount_disk(disk_name, 64);
+    test_corrupted_sectors();
+    unmount();
+    remount_disk(disk_name, 64);
+    test_write_with_unmounted_disk();
+    unmount();
+    remount_disk(disk_name, 64);
+
+    printf("\n--- Testing Memory Management Errors ---\n");
+
+    test_memory_leak();
+    unmount();
+    remount_disk(disk_name, 64);
+    test_double_delete();
+    unmount();
+    remount_disk(disk_name, 64);
+
+    // Démontage du disque
+    printf("\n=== Unmounting Disk ===\n");
+
+    int result = unmount();
+    if (result < 0)
+    {
+        print_error(result);
+        exit(1);
+    }
+    printf("Disk unmounted successfully\n");
+
+    printf("\n=== Testing Write Without Mount ===\n");
+    test_write_without_mount();
+
+    // Remontage pour tester à nouveau
+    printf("\n=== Remounting Disk ===\n");
+
+    result = mount(disk_name);
+    if (result < 0)
+    {
+        print_error(result);
+        exit(1);
+    }
+    printf("Disk mounted successfully\n");
+
+    printf("\n=== Testing File Creation After Remount ===\n");
+    test_create_file();
+}
+
+void run_extract_mode(const char *disk_name, int inode_num, const char *output_file)
+{
+    int result;
+
+    printf("Extract mode - Disk: %s, Inode: %d, Output: %s\n", disk_name, inode_num, output_file);
+
+    printf("\nMounting disk...\n");
+    result = mount(disk_name);
+    if (result < 0)
+    {
+        print_error(result);
+        exit(1);
+    }
+    printf("Disk mounted successfully\n");
+
+    printf("Entering extraction function\n");
+    test_extract_file(inode_num, output_file);
+    printf("Exiting extraction function\n");
+
+    printf("\nUnmounting disk...\n");
+    result = unmount();
+    if (result < 0)
+    {
+        print_error(result);
+        exit(1);
+    }
+    printf("Disk unmounted successfully\n");
+}
+
 void run_format_and_mount_tests(const char *disk_name, int num_inodes)
 {
     int result;
 
-    printf("===== SSFS Testing Program =====\n");
+    printf("===== SSFS Format and Mount =====\n");
     printf("Disk image: %s\n", disk_name);
     printf("Number of inodes :%d\n", num_inodes);
 
@@ -971,72 +1143,6 @@ void run_format_and_mount_tests(const char *disk_name, int num_inodes)
         exit(1);
     }
     printf("Disk mounted successfully\n");
-}
-
-void run_all_tests(void)
-{
-    // Tests nécessitant un disque monté
-    test_basic_file_operations();
-    test_multiple_files();
-    test_large_file();
-
-    test_delete_file();
-    test_read_invalid_inode();
-    test_inode_limit(64);
-
-    // Test de lecture/écriture en dehors des limites
-    test_read_out_of_bounds();
-    test_write_out_of_bounds();
-    test_write_gap_in_file();
-    test_write_with_large_offset();
-    test_read_empty_file();
-
-    // Tests de résilience
-    test_write_delete_and_rewrite_inode();
-    test_create_delete_and_reuse_inode();
-    test_invalid_inode_operations();
-    test_inode_resilience();
-
-    // Tests d'écriture partielle
-    test_partial_write();
-    test_zero_byte_write();
-    test_full_disk_write();
-
-    // Tests de concurrence
-    test_concurrent_write();
-    test_read_while_writing();
-
-    // Tests d'erreurs système
-    test_memory_error();
-    test_corrupted_sectors();
-    test_write_with_unmounted_disk();
-
-    // Vérification des erreurs de gestion mémoire
-    test_memory_leak();
-    test_double_delete();
-
-    // Démontage du disque
-    int result = unmount();
-    if (result < 0)
-    {
-        print_error(result);
-        exit(1);
-    }
-    printf("Disk unmounted successfully\n");
-
-    // Test nécessitant un disque démonté
-    test_write_without_mount();
-
-    // Remontage pour tester à nouveau
-    result = mount("vdisk");
-    if (result < 0)
-    {
-        print_error(result);
-        exit(1);
-    }
-    printf("Disk mounted successfully\n");
-
-    test_create_file();
 }
 
 int main(int argc, char *argv[])
@@ -1066,7 +1172,7 @@ int main(int argc, char *argv[])
         num_inodes = atoi(argv[2]);
 
     run_format_and_mount_tests(disk_name, num_inodes);
-    run_all_tests();
+    run_all_tests(disk_name);
 
     printf("\n===== Testing complete =====\n");
     return 0;

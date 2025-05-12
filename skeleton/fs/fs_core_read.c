@@ -140,5 +140,6 @@ int fs_core_read(DISK *disk, int inode_num, uint8_t *data, int len, int offset, 
         memcpy(data + bytes_read, temp_buffer + block_offset, block_bytes_to_read);
         bytes_read += block_bytes_to_read;
     }
+    // printf("Read %d bytes from inode %d\n", bytes_read, inode_num);
     return bytes_read;
 }
